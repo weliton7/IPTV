@@ -34,6 +34,7 @@ export function LiveScreen() {
   const [group, setGroup] = useState('__all__');
   const [guide, setGuide] = useState<Channel | null>(null);
   const [guideNow, setGuideNow] = useState(0);
+  const [nowAt, setNowAt] = useState(() => Date.now());
   const [limit, setLimit] = useState(CHANNEL_PAGE);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -50,8 +51,13 @@ export function LiveScreen() {
     if (listRef.current) listRef.current.scrollTop = 0;
   }, [group]);
 
+  // Mantém o "agora/próximo" do EPG atualizado sem chamar Date.now() no render.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowAt(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const visibleChannels = channels.slice(0, limit);
-  const nowAt = Date.now();
 
   const nowNext = (channel: Channel): { now: XmltvProgramme | null; next: XmltvProgramme | null } => {
     if (!data || !epgIndex) return { now: null, next: null };

@@ -57,6 +57,9 @@ export function parseDurationSeconds(value?: string | number): number | undefine
   return undefined;
 }
 
+// Os intervalos incluem marcas combinantes de propósito: o teste é feito
+// caractere a caractere (for...of) e só quer saber se há letra ou número.
+// eslint-disable-next-line no-misleading-character-class
 const FIRST_LETTER = /[A-Za-zÀ-ÖØ-öø-ÿ0-9\u0100-\u02AF\u0370-\u03FF\u0400-\u04FF\u0600-\u06FF\u0900-\u097F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
 
 /**
