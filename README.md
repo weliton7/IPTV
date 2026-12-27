@@ -128,6 +128,6 @@ docs/           arquitetura, build, publicação, QA, riscos e textos de loja
 | Plataforma | Artefato | Estado |
 |---|---|---|
 | LG webOS 4.0+ | `.ipk` | Gerado em `dist/br.com.leveiptv.app_1.0.0_all.ipk` (≈ 573 KB); instalar em Developer Mode com `ares-install`. Build legado garante execução no Chromium 53. Player HTML5 + hls.js (o pacote `webOSTV.js` não traz AVPlay) |
-| Samsung Tizen 5.5+ | `.wgt` assinado | Gerado em `dist/LeveIPTV.wgt` (≈ 581 KB) com o perfil Samsung `LeveSamsung`; `npm run package:tizen` acha o Tizen CLI e o perfil ativo e assina com autor + distribuidor. Player AVPlay com fallback HTML5 |
+| Samsung Tizen 5.5+ | `.wgt` assinado | `npm run package:tizen` gera `dist/LeveIPTV.wgt` (≈ 581 KB, perfil Samsung `LeveSamsung` para a TV real) e, quando o perfil local `LeveDevEmu` existe, `dist/LeveIPTV-emulador.wgt` (emulador TV 7.0). `npm run tizen:emulator` refaz os pacotes, instala o do emulador em `emulator-26101` e abre o app. Player AVPlay com fallback HTML5 |
 | Android TV | `.aab` / `.apk` | Casca WebView + Media3/ExoPlayer + leanback; APK debug gerado em `apps/androidtv/app/build/outputs/apk/debug/app-debug.apk`; `.aab` assinado requer keystore |
 | Roku | `.pkg` | Fase 2 (não implementado nesta entrega) |

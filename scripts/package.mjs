@@ -44,12 +44,40 @@ function findTizenCli() {
   return '';
 }
 
+/** Lista os perfis do Tizen Studio e marca o ativo (coluna O). */
+function listTizenProfiles(tizenCli) {
+  const result = spawnSync(`"${tizenCli}" security-profiles list`, { shell: true, encoding: 'utf8' });
+  return String(result.stdout || '')
+    .split(/\r?\n/)
+    .map((line) => line.match(/^\s*(\S+)(\s+O)?\s*$/))
+    .filter(Boolean)
+    .map((match) => ({ name: match[1], active: Boolean(match[2]) }));
+}
+
 /** Usa o perfil ativo do Tizen Studio (TIZEN_PROFILE sobrescreve). */
 function findTizenProfile(tizenCli) {
   if (process.env.TIZEN_PROFILE) return process.env.TIZEN_PROFILE;
-  const result = spawnSync(`"${tizenCli}" security-profiles list`, { shell: true, encoding: 'utf8' });
-  const match = String(result.stdout || '').match(/^\s*(\S+)\s+O\s*$/m);
-  return match ? match[1] : 'SEU_PERFIL';
+  return listTizenProfiles(tizenCli).find((profile) => profile.active)?.name ?? 'SEU_PERFIL';
+}
+
+/**
+ * Perfil Tizen local para o emulador TV 7.0 (TIZEN_EMULATOR_PROFILE sobrescreve).
+ * O emulador só aceita o .wgt com autor Tizen + distribuidor público; o perfil
+ * Samsung fica preso ao DUID de uma TV real.
+ */
+function findEmulatorProfile(tizenCli, activeProfile) {
+  const name =
+    process.env.TIZEN_EMULATOR_PROFILE ||
+    listTizenProfiles(tizenCli).find((profile) => /emu/i.test(profile.name))?.name;
+  return name && name !== activeProfile ? name : '';
+}
+
+/** Remove assinaturas e artefatos de pacotes anteriores da pasta do app. */
+function cleanTizenArtifacts(app) {
+  for (const name of ['author-signature.xml', 'signature1.xml', '.manifest.tmp']) {
+    rmSync(join(app, name), { force: true });
+  }
+  rmSync(join(app, 'Debug'), { recursive: true, force: true });
 }
 
 /**
@@ -140,10 +168,32 @@ if (target === 'tizen') {
   const tizenCli = findTizenCli();
   if (tizenCli) {
     const profile = findTizenProfile(tizenCli);
-    mkdirSync(join(root, 'dist'), { recursive: true });
+    const emulatorProfile = findEmulatorProfile(tizenCli, profile);
+    const outDir = join(root, 'dist');
+    mkdirSync(outDir, { recursive: true });
+
+    // Primeiro o pacote do emulador (perfil local), depois o da TV (perfil ativo).
+    if (emulatorProfile) {
+      const emulatorOut = stage(join(root, 'build/tizen/emulator-dist'));
+      cleanTizenArtifacts(app);
+      console.log(`Gerando .wgt do emulador com o Tizen CLI (perfil de certificado ${emulatorProfile}):`);
+      execSync(`"${tizenCli}" package -t wgt -s ${emulatorProfile} -- "${app}" -o "${emulatorOut}"`, {
+        cwd: root,
+        stdio: 'inherit',
+        shell: true
+      });
+      const emulatorWgt = join(emulatorOut, 'LeveIPTV.wgt');
+      if (existsSync(emulatorWgt)) {
+        cpSync(emulatorWgt, join(outDir, 'LeveIPTV-emulador.wgt'));
+        console.log('Pacote do emulador: dist/LeveIPTV-emulador.wgt');
+        console.log('Com o emulador ligado, instale e abra com: npm run tizen:emulator');
+      }
+    }
+
+    cleanTizenArtifacts(app);
     console.log(`Gerando .wgt com o Tizen CLI (perfil de certificado ${profile}):`);
-    console.log(`  tizen package -t wgt -s ${profile} -- "${app}" -o "${join(root, 'dist')}"`);
-    execSync(`"${tizenCli}" package -t wgt -s ${profile} -- "${app}" -o "${join(root, 'dist')}"`, {
+    console.log(`  tizen package -t wgt -s ${profile} -- "${app}" -o "${outDir}"`);
+    execSync(`"${tizenCli}" package -t wgt -s ${profile} -- "${app}" -o "${outDir}"`, {
       cwd: root,
       stdio: 'inherit',
       shell: true

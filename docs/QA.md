@@ -105,6 +105,16 @@ Legenda: **[x]** verificado nesta entrega · **[ ]** pendente (motivo indicado) 
 - [x] **Zapping no player do emulador (bloco 18)**: números funcionaram (1 → 204059, 2 → 204060, 3 → 201027, confirmado pelo `Curl .../<stream>.m3u8` no log do Streaming Engine), com imagem no 204059 e no 204060 ("Filmes Atualizados na semana"); o 201027 ficou preto. `PageUp` (CH+) mudou o canal na 1ª rodada (204059 → 204060), mas nas seguintes o `PageUp`/`PageDown` via SendInput não acenderam o overlay nem mudaram o canal; `CH+/CH−` do controle remoto real (keyCode 427/428) não pôde ser exercitado. `sdb shell` continua vazio/"closed" e `sdb forward tcp:9222 localabstract:...` → "error: unsupported transmission protocol" (sdb 4.2.36), sem CDP/Web Inspector.
 - [x] **Checks após a mudança em `scripts/package.mjs`**: typecheck 0, 131/131 testes, lint 0 erros (9 avisos), format OK, contrast 27/27, legibility 52/52, compat 0, store OK
 
+## Emulador Tizen TV 7.0 com ativação Supabase (27/12, bloco 23)
+
+- [x] **Instalar no emulador**: `dist/LeveIPTV.wgt` (perfil `LeveSamsung`) foi recusado com `install failed[118, -12]` (distribuidor preso ao DUID da TV real `P7CJJ2SSUB3DW`); o mesmo `build/tizen/app` assinado com o perfil local `LeveDevEmu` instalou (`Installed the package: LeveIPTV00.LeveIPTV`) e abriu (`tizen run`) no `emulator-26101`
+- [x] **Tela de bloqueio**: "Dispositivo não ativado" com o código `TV-GUPQ8IZ2` (o emulador não devolve MAC/DUID válido; usa o código local salvo)
+- [x] **Entrar depois de cadastrar a TV**: TV cadastrada no painel online com `DNS 1 · http://whdhehshe.top` e credenciais de teste; "Atualizar / Tentar novamente" fechou a ativação e abriu a interface principal (Início, Filmes, Séries, TV ao Vivo). A lista mostrou erro de conexão porque o provedor responde HTTP 404 em `player_api.php` (os quatro DNS estão fora da API em 27/12/2026)
+- [x] **Voltar ao bloqueio depois de excluir a TV**: TV excluída no painel; diálogo "Sair do LeveIPTV?" (Voltar → Sair) e novo `tizen run` (`pid` 4628) → "Dispositivo não ativado" com o mesmo `TV-GUPQ8IZ2`
+- [x] **Automação**: `npm run package:tizen` gera `dist/LeveIPTV.wgt` (TV) e `dist/LeveIPTV-emulador.wgt` (emulador) quando o perfil `LeveDevEmu` existe; `npm run tizen:emulator` refaz os pacotes, instala e abre no emulador
+- [ ] Catálogo/canais no emulador com a ativação: depende do provedor responder de novo
+- [ ] Instalar o `.wgt` com ativação na TV real `UN50AU7700GXZD`: a TV não respondeu em `192.168.18.10:26101` em 27/12/2026 (o `.wgt` assinado com o DUID dela já está em `dist/LeveIPTV.wgt`; ao abrir, a TV mostra o código de ativação)
+
 ## Controle parental
 
 - [x] PIN de 4 dígitos com hash SHA-256 (`crypto.subtle`) e fallback em JavaScript puro (`sha256Hex`) para WebViews sem WebCrypto; `verifyPin(pin, null)` retorna `false`

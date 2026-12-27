@@ -68,6 +68,17 @@ tizen install -n dist/LeveIPTV.wgt -t SEU_DEVICE
 
 Perfil Samsung já pronto nesta máquina: `LeveSamsung` (autor Samsung `CN=LeveIPTV` + distribuidor público com o DUID da TV real, `P7CJJ2SSUB3DW`), em `C:/tizen-studio-data/profile/profiles.xml`; certificados em `C:/tizen-studio-data/keystore/samsung/LeveSamsung/`. Empacote com `tizen package -t wgt -s LeveSamsung -- build/tizen/app -o dist` (o `tizen` precisa de `JAVA_HOME` e do `tools/ide/bin` no PATH; use `JAVA_HOME=/c/Users/Usuario/webOS_TV_SDK/Resources/jre`). Para gerar outro perfil/DUID, use o Certificate Manager da Samsung (Tizen Studio ou CLI `tizen-sdk certificate-manager` com a conta Samsung; o login abre no navegador).
 
+### Emulador TV 7.0 (`LeveTV7`)
+
+O emulador TV 7.0 recusa o `.wgt` com o distribuidor Samsung (`118, -12`): esse certificado está preso ao DUID da TV real. Para o emulador existe o perfil local `LeveDevEmu` (autor Tizen `CN=LeveDev` em `C:/tizen-studio-data/keystore/author/LeveDevEmu.author.p12` + distribuidor público `tools/certificate-generator/certificates/distributor/tizen-distributor-signer.p12`), separado do `LeveSamsung`, que continua ativo.
+
+```bash
+npm run package:tizen     # gera dist/LeveIPTV.wgt (TV) e dist/LeveIPTV-emulador.wgt (emulador)
+npm run tizen:emulator    # refaz os pacotes, instala o do emulador em emulator-26101 e abre
+```
+
+`npm run package:tizen` inclui o pacote do emulador quando existe um perfil local com "emu" no nome (`TIZEN_EMULATOR_PROFILE=MeuPerfilEmu` escolhe outro); sem esse perfil, gera só o pacote da TV. `npm run tizen:emulator` usa o alvo `emulator-26101` (ou `node scripts/tizen-emulator.mjs <alvo>` / `TIZEN_DEVICE`). O emulador precisa estar ligado (`sdb devices` mostra `emulator-26101`); nesta máquina ele sobe com `platforms/tizen-7.0/tv-samsung/emulator/bin/emulator-x86_64.exe -c C:\tizen-studio-data\emulator\vms\LeveTV7\vm_launch.conf -q -enable-hax` (o `em-cli launch` falha com "cannot support HW virtualization").
+
 ### Pelo VS Code (Tizen Extension)
 
 1. Abra a pasta do projeto no VS Code e ative a **Tizen Extension** (ícone Tizen na barra lateral). O caminho do SDK fica em `~/.tizen.path.config` (`{"url": "C:\\tizen-studio"}`) e o servidor da extensão em `C:/tizen-studio/server`.

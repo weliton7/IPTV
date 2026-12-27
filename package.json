@@ -25,6 +25,7 @@
     "assets": "node scripts/gen-assets.mjs",
     "package:webos": "node scripts/package.mjs webos",
     "package:tizen": "node scripts/package.mjs tizen",
+    "tizen:emulator": "node scripts/package.mjs tizen && node scripts/tizen-emulator.mjs",
     "package:android": "node scripts/package.mjs android"
   },
   "devDependencies": {

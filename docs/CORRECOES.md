@@ -398,3 +398,22 @@ Todos os números abaixo saíram de execução local (Windows, Node 24, Chromium
 **Verificação:** `npm run typecheck` 0; `npx vitest run` 131/131; `npm run build` OK; `LeveIPTV.wgt` (576.194 bytes) empacotado com `LeveSamsung`, instalado (`install completed`) e aberto na TV (`successfully launched pid = 829`).
 
 **Pendente / não verificado:** conferência visual na tela da TV (não houve foto após o launch); fluidez real e navegação com o controle na TV precisam ser confirmadas pela usuária.
+
+---
+
+## BLOCO 23 — Ativação Supabase no emulador Tizen TV 7.0 e pacote automático do emulador (27/12/2026)
+
+**Problema:** o `.wgt` do repo (`dist/LeveIPTV.wgt`, perfil `LeveSamsung`) não instalava no emulador: `install failed[118, -12], reason: Check certificate error : :Invalid format of certificate in signature.:<-2>`. O distribuidor Samsung está preso ao DUID da TV real (`P7CJJ2SSUB3DW`); o emulador tem DUID `XTCJYJZXZBZVK`.
+
+**Solução:**
+- Perfil local `LeveDevEmu` (autor Tizen `CN=LeveDev` em `C:/tizen-studio-data/keystore/author/LeveDevEmu.author.p12` + distribuidor público do SDK `tizen-distributor-signer.p12`), separado do `LeveSamsung` (ativo). O `.wgt` do emulador sai do mesmo `build/tizen/app`; o conteúdo é idêntico ao da TV, só muda a assinatura.
+- `scripts/package.mjs`: `listTizenProfiles`/`findEmulatorProfile` detectam um perfil local com "emu" no nome (`TIZEN_EMULATOR_PROFILE` sobrescreve); `npm run package:tizen` gera `dist/LeveIPTV-emulador.wgt` (perfil do emulador) e depois `dist/LeveIPTV.wgt` (perfil ativo), limpando assinaturas e `Debug` entre os pacotes.
+- `scripts/tizen-emulator.mjs` + `npm run tizen:emulator`: refaz os pacotes, instala `dist/LeveIPTV-emulador.wgt` no alvo `emulator-26101` (ou argumento/`TIZEN_DEVICE`) e abre `LeveIPTV00.LeveIPTV`.
+- Emulador TV 7.0 `LeveTV7` sobe com `emulator-x86_64.exe -c ...\LeveTV7\vm_launch.conf -q -enable-hax` (o `em-cli launch` não detecta o HAXM e falha com "cannot support HW virtualization"); boot e `sdb` em ~30 s. `sdb shell` segue indisponível; a interação foi pela janela do emulador (teclado/mouse do host).
+
+**Fluxo validado no emulador (capturas da janela, 27/12/2026):**
+1. App aberto: "Dispositivo não ativado" com o código `TV-GUPQ8IZ2` (o emulador não devolve MAC/DUID válido e usa o código local salvo).
+2. TV cadastrada no painel online (`https://weliton7.github.io/IPTV/admin/`, Playwright) com `DNS 1 · http://whdhehshe.top` e credenciais de teste; Enter em "Atualizar / Tentar novamente" → interface principal (Início, Filmes, Séries, TV ao Vivo). A lista mostrou "Não foi possível carregar sua lista · O endereço respondeu, mas não encontrou a API Xtream" porque o provedor responde HTTP 404 em `player_api.php` (os quatro DNS estão fora da API em 27/12/2026; `37274eyrw.shop` devolve o HTML "XUI.one - Debug Mode").
+3. TV excluída no painel ("TV excluída."); saída pelo diálogo "Sair do LeveIPTV?" (Voltar → Sair; o botão Início deixa o processo em segundo plano e `tizen run` retoma o estado antigo) e novo `tizen run` (`pid` 4628) → "Dispositivo não ativado" com o mesmo `TV-GUPQ8IZ2`.
+
+**Pendente / não verificado:** catálogo/canais no emulador com a ativação (depende do provedor voltar); atualização do `.wgt` com ativação na TV real `UN50AU7700GXZD` (não respondeu em `192.168.18.10:26101` em 27/12/2026; o `dist/LeveIPTV.wgt` pronto é o assinado com o DUID dela e a TV precisa ser cadastrada no painel ao abrir o pacote novo).
