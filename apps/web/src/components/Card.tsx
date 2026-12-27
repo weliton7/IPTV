@@ -1,0 +1,88 @@
+import { initials } from '@leveiptv/core';
+import type { Channel } from '@leveiptv/core';
+import { AppImage } from './AppImage';
+import { Focusable } from './Focusable';
+
+interface MediaCardProps {
+  title: string;
+  image?: string;
+  meta?: string;
+  badge?: string;
+  badgeTone?: 'live' | 'warm';
+  progress?: number;
+  wide?: boolean;
+  favorite?: boolean;
+  autofocus?: boolean;
+  onClick: () => void;
+  onFocus?: () => void;
+}
+
+export function MediaCard(props: MediaCardProps) {
+  return (
+    <Focusable
+      class={`card ${props.wide ? 'card--wide' : ''}`}
+      onClick={props.onClick}
+      onFocus={props.onFocus}
+      autofocus={props.autofocus}
+      aria-label={props.title}
+    >
+      {props.badge && (
+        <span class={`card__badge ${props.badgeTone === 'live' ? 'card__badge--live' : ''}`}>{props.badge}</span>
+      )}
+      {props.favorite && <span class="card__badge card__badge--fav">★</span>}
+      {props.image ? (
+        <AppImage
+          class="card__poster"
+          src={props.image}
+          fallback={initials(props.title)}
+          fallbackClass="card__poster card__poster--fallback"
+        />
+      ) : (
+        <div class="card__poster card__poster--fallback" aria-hidden="true">
+          {initials(props.title)}
+        </div>
+      )}
+      {typeof props.progress === 'number' && props.progress > 0 && (
+        <div class="card__progress">
+          <span style={{ width: `${Math.round(props.progress * 100)}%` }} />
+        </div>
+      )}
+      <div class="card__body">
+        <p class="card__title">{props.title}</p>
+        {props.meta && <p class="card__meta">{props.meta}</p>}
+      </div>
+    </Focusable>
+  );
+}
+
+interface ChannelCardProps {
+  channel: Channel;
+  now?: string;
+  next?: string;
+  autofocus?: boolean;
+  onClick: () => void;
+  onFocus?: () => void;
+}
+
+export function ChannelCard(props: ChannelCardProps) {
+  return (
+    <Focusable class="card card--channel" onClick={props.onClick} onFocus={props.onFocus} autofocus={props.autofocus}>
+      {props.channel.logo ? (
+        <AppImage
+          class="card__logo"
+          src={props.channel.logo}
+          fallback={initials(props.channel.name)}
+          fallbackClass="card__logo card__poster--fallback"
+        />
+      ) : (
+        <div class="card__logo card__poster--fallback" aria-hidden="true">
+          {initials(props.channel.name)}
+        </div>
+      )}
+      <div class="card__text">
+        <p class="card__title">{props.channel.name}</p>
+        <p class="card__meta">{props.now ?? props.channel.group ?? ''}</p>
+      </div>
+    </Focusable>
+  );
+}

@@ -1,0 +1,400 @@
+# Correções dos itens reprovados — LeveIPTV
+
+Data: 07/11/2026 · Base: relatório `docs/AUDITORIA-SPEC.md` e `PROMPT-CORRECOES-LeveIPTV.md`.
+Todos os números abaixo saíram de execução local (Windows, Node 24, Chromium 158 do Playwright e preview do Vite).
+
+## BLOCO 1 — Contraste
+
+**Defeito:** branco sobre `#4C8DFF` = 3,20:1; `#FF5C7A` + branco = 2,97:1; `#3ECF8E` sobre o fundo = 1,87:1; `#66788C` sobre `#F5F8FC` = 4,26:1.
+
+**Correção:** `apps/web/src/theme/tokens.css` passou a usar `--brand-primary: #2f6fe0` (4,70:1 com branco), `--brand-focus: #4c8dff` só para anel/brilho, `--brand-primary-dark: #1f57b8`, `--text-secondary: #55677c` (5,45:1), `--state-live: #d92d4b` (4,74:1 com branco), `--state-live-fill: #c22743` para preenchimento com texto branco, `--state-success: #157a52`, `--state-warning-ink: #8a5200` e superfícies sólidas `--bg-info`, `--bg-danger`, `--bg-badge`. O gradiente da marca termina em `--brand-primary-dark` (texto branco seguro). No tema escuro, os estados foram redefinidos e o badge AO VIVO continua usando `--state-live-fill`.
+
+**Evidência:** `npm run check:contrast` → 27 pares, **27 aprovados** (texto ≥ 4,5:1; gráfico ≥ 3:1).
+
+**Pendente:** nenhum. O par `#4c8dff` sobre `#f5f8fc` mede exatamente 3,00:1 e é usado apenas como anel de foco (gráfico), não como texto.
+
+---
+
+## BLOCO 2 — Legibilidade
+
+**Defeito:** raiz em 17 px e 36 de 48 declarações de `font-size` abaixo de 18 px, chegando a 11,22 px.
+
+**Correção:** `html/body` em **20 px**, escala em tokens (`--fs-caption` 18 px, `--fs-body` 20 px, `--fs-card` 23 px, `--fs-subtitle` 27 px, `--fs-section` 32 px, `--fs-hero` 48 px). Todas as 51 declarações de `global.css` usam a escala; `clamp()`/`vw` eliminados do hero e do detalhe; tamanhos inline das telas trocados por tokens. Cards ganharam largura/altura proporcionais (12,5 rem × 18,75 rem) para o texto maior não estourar.
+
+**Evidência:** `npm run check:legibility` → `51 declarações verificadas, 51 aprovadas · 0 declarações abaixo de 18px`.
+
+**Pendente:** conferência visual em TV de 32" a 3 m — requer aparelho (seção 11).
+
+---
+
+## BLOCO 3 — Compatibilidade Chromium 53
+
+**Defeito:** 40 `gap:`, 10 `inset:`, 11 `display: grid`, 2 `aspect-ratio`, 2 `clamp()`, 13 `color-mix()`, `backdrop-filter`, `place-items` e `scroll-behavior: smooth` no CSS.
+
+**Correção:** `global.css` reescrito com flex + margens entre irmãos, longhands `top/right/bottom/left`, altura fixa de pôster (2:3 por dimensão), cores estáticas no lugar de `color-mix()`, `min()`/`max()` trocados por `width + max-width`, `backdrop-filter` removido (fundo sólido translúcido), rolagem nativa sem `smooth`. `vite.config.ts` com `target`/`cssTarget: 'chrome53'` e `postcss-preset-env` (`stage: 3`) + `.browserslistrc` com `Chrome 53`.
+
+**Evidência:** `npm run build` → OK (JS moderno **41,67 kB gzip**, hls em chunk separado; build legado com polyfills **90,86 kB gzip** inicial); `npm run check:compat` → `0 ocorrências para Chrome 53`. O runtime também foi coberto: `@vitejs/plugin-legacy` gera bundle SystemJS `nomodule`, pois o Chromium 53 não executa `<script type="module">` — sem isso a TV abriria em tela preta. O build usa `base: './'` para funcionar em `file://` dentro do `.ipk`.
+
+**Pendente:** render real em webOS 4.0/Tizen 5.5 — requer TV; `check:compat` prova ausência de sintaxe, não layout.
+
+---
+
+## BLOCO 4 — Loja e assinatura
+
+**Defeito:** `id="http://yourdomain/leveiptv"` no Tizen, release Android assinado com chave de debug, sem script `package:android` e sem screenshots.
+
+**Correção:** `apps/tizen/config.xml` → `id="http://leveiptv.app/leveiptv"`; `apps/androidtv/app/build.gradle` lê `keystore.properties`/`LEVEIPTV_*` e falha `bundleRelease`/`assembleRelease` com `GradleException` quando não há assinatura, sem nunca usar `signingConfigs.debug`; `package.json` ganhou `package:android` (já suportado por `scripts/package.mjs`, que copia o build e chama `bundleRelease` quando há wrapper); `scripts/capture-screenshots.mjs` gerou `docs/screenshots/{home,live,detail}-1920x1080.png` a partir do preview real.
+
+**Evidência:** `npm run check:store` → nenhum placeholder, release sem chave de debug, 9 ícones/banners com dimensões corretas, 3 screenshots 1920×1080, id do widget válido → **“Loja pronta para assinatura.”** O CLI webOS instalado como devDependency gerou `dist/br.com.leveiptv.app_1.0.0_all.ipk` (**532 KB**, 1,7 MB descompactado), com `requiredACG: []` no `appinfo.json`.
+
+**Pendente:** `.ipk`, `.wgt` e `.aab` **NÃO ASSINADOS** — exigem certificados das fabricantes, Tizen Studio/webOS CLI e Android SDK; `build/webos/app` e `build/tizen/app` ficam prontos. Ver seção 11.
+
+---
+
+## BLOCO 5 — Dados e listas
+
+**Defeito:** catálogo/EPG em `localStorage` (limite de 2,5 MB), EPG baixado inteiro sem teto e listas montando todos os cards.
+
+**Correção:** novo `data/idb.ts` (open/get/put/delete/clearByAge, sem dependência), `data/catalogStore.ts` (cache IDB por perfil, fallback em memória, descarte de EPG antigo → catálogo em `QuotaExceededError`, aviso único via `console.warn`, migração única do `localStorage` antigo), `data/http.ts` com leitura em streaming e teto de 30 MB fechando o XML no último `<programme>`; `loadEpgData` filtra programas para `[-1 dia, +7 dias]`, limita a 30 mil e marca `truncated` (a tela TV ao Vivo mostra “Guia parcial”). `PosterGrid` renderiza janelas de 60 itens com `IntersectionObserver` e mantém o item focado montado; `Row` limita a 60 itens e expande ao rolar.
+
+**Evidência:** `npm test` → **66 testes** (13 arquivos), incluindo IDB/expiração/migração/cota, teto de EPG e janelas com 48 mil itens. `RISKS.md` R4 e código agora dizem 30 mil/30 MB.
+
+**Pendente:** medir `document.querySelectorAll('.card').length` com o catálogo real no preview — o catálogo real exige a conta do provedor; o teste unitário cobre 48 mil itens.
+
+---
+
+## BLOCO 6 — Player e processo
+
+**Defeito:** sem SRT→WebVTT/ISO-8859-1, sem aviso de conteúdo misto, sem ESLint/Prettier e sem E2E.
+
+**Correção:** `packages/core/src/subs/srt.ts` (BOM, UTF-8 estrito com fallback ISO-8859-1, CRLF, vírgula→ponto, remoção de tags) exportado pelo core; `Html5Player.addSubtitle()` cria `<track>` via `URL.createObjectURL` e revoga em `destroy()`; `player/mixedContent.ts` bloqueia HTTP em app HTTPS nos dois adaptadores com mensagem clara; ESLint 9 (flat) + Prettier configurados; Playwright com 4 fluxos e clipe WebM gerado em runtime (o ambiente não tem ffmpeg para MP4).
+
+**Evidência:** `npm run lint` → **0 erros** (8 avisos de hooks); `npm run format:check` → OK; `npm run test:e2e` → **4 passed** (onboarding→Home, foco com setas/Enter, play/pause/±10 s, pilha de Voltar).
+
+**Pendente:** AVPlay real em TV, boot a frio/60 fps/memória/zapping e DRM — seção 11. O clipe de teste é WebM por ausência de codificador MP4 no ambiente.
+
+---
+
+## BLOCO 8 — Login digitável só com o controle
+
+**Defeito (medido):** `.onboarding` usava `min-height: 100%` com `overflow-y: auto`, então a caixa crescia até 1714 px e `clientHeight == scrollHeight` — não havia rolagem própria; o `body` com `overflow: hidden` cortava o painel. Além disso, o teclado só montava no OK do campo e, com ele fechado, dígitos iam para `leveiptv:channel` (no-op no onboarding): USUÁRIO/SENHA ficavam em `—`. O teclado também exibia maiúsculas e inseria minúsculas, sem símbolos.
+
+**Correção:** `.onboarding` com `height: 100vh`/`min-height: 0`, `overflow-y: auto`, `scroll-padding-bottom` e `scroll-margin-block` no grupo do teclado; teclado abre no foco do campo (com supressão ao fechar e sem roubar o foco de quem já navegou); Shift + linha de símbolos inserindo exatamente o que a tecla mostra; inserção/⌫/Limpar por atualização funcional (sem perder caractere em digitação rápida); guarda de `event.repeat` mantida; Escape/Voltar fecha sem sair.
+
+**Evidência:** `npx playwright test apps/web/e2e/password-keyboard.spec.ts` → 3/3 viewports (1920×1080, 1280×720, 1368×760): teclado abre no foco, `2 6 9` direto = `269`, senha `●●●`, teclado inteiro visível, Shift/`@ _ !`, Backspace/⌫, setas + OK, Pronto devolve o foco, Escape mantém a tela, CONECTAR alcançável e zapping preservado. Suíte 8/8 E2E, 66/66 unitários, lint 0 erros, gates de contraste/legibilidade/Chrome 53/loja verdes. Laudo: [`docs/DIAGNOSTICO-SENHA.md`](DIAGNOSTICO-SENHA.md).
+
+**Pendente:** login real contra o provedor (o `player_api.php` recebendo a senha) e teste no simulador/TV não são automatizáveis aqui.
+
+## BLOCO 9 — Catch-up, guia alcançável e bloqueio por categoria
+
+**Defeito:** o modal de guia existia, mas nenhum controle chamava `setGuide`, então era inalcançável; não havia como montar a URL `streaming/timeshift.php`; `blockedGroups` existia nas preferências sem UI nem uso na regra de PIN.
+
+**Correção:** canais Xtream carregam `tv_archive`/`tv_archive_duration` em `Channel.archiveDays`; `timeshiftUrl()` monta a URL de replay com usuário, senha, stream e início local; cada canal ganhou o botão “Guia”, e programas passados dentro da janela abrem o replay. `blockedGroups` ganhou seleção em Configurações e `requiresPin(rating, group)` bloqueia canais, filmes e séries por categoria em Home, TV ao Vivo, Busca, Detalhe e zapping. O ícone Tizen de loja passou a 512×512.
+
+**Evidência:** na entrega final, `npx vitest run` → **90/90** e `npx playwright test` → **17/17** (guia abre pelo botão do canal; categoria bloqueada fica marcada e persiste; canal da categoria bloqueada pede PIN). `npm run typecheck` 0; `npm run lint` 0 erros (8 avisos de hooks); `npm run check:store` válida o ícone 512×512; build 49,42 kB gzip e `.ipk` 548.384 bytes (`index-D8_EwYIw.js`, SHA-256 `37be65b3…`).
+
+**Pendente:** reproduzir o catch-up com uma conta/canal que realmente tenha arquivo (o teste cobre a URL, não o stream do provedor); M3U com catch-up proprietário continua fora do escopo.
+
+## BLOCO 10 — Imagens: concorrência e cache
+
+**Defeito:** pôsteres, logos e hero usavam `<img>` direto; não havia limite de 6 downloads simultâneos nem cache em disco (LV-016, §8).
+
+**Correção:** `components/imageLoader.ts` ganhou uma fila global com **6** downloads simultâneos e cache `CacheStorage` (`leveiptv-images-v1`, 120 itens). `components/AppImage.tsx` usa a fila em pôsteres, logos de canal e arte do hero, revoga blobs ao desmontar e cai para a URL direta quando o CDN não permite CORS (a imagem continua aparecendo; só o cache deixa de valer nesse caso).
+
+**Evidência:** `npx vitest run` → **90/90** (2 testes da fila, incluindo pico de 6 e liberação após falha); `npx playwright test` → **17/17**; build 49,42 kB gzip; `npm run check:contrast`, `check:legibility`, `check:compat` e `check:store` verdes. Cache só é efetivo em CDN com CORS; sem CORS o navegador carrega direto, sem ultrapassar os 6 fetches tentados pela fila.
+
+## BLOCO 11 — Troca de servidor validada e estado da conta
+
+**Defeito:** escolher um DNS em Configurações → Conta apenas gravava a URL e mostrava “Servidor atualizado”; não havia resposta HTTP, limpeza do catálogo, invalidação da base memorizada nem distinção entre servidor fora do ar e servidor que bloqueia o app. A conta trial de 4 h também não exibia validade.
+
+**Correção:** `ServerPicker` ganhou operação assíncrona com `aria-busy` no item, `aria-live` “Testando DNS 2…”, orçamento total de **6 s** (4000 ms por candidato só neste caminho), cancelamento por Voltar/Fechar e foco de volta à lista em caso de falha. Só uma resposta `200` com `auth: 1` salva a **base resolvida**; falha mantém o modal e é classificada por `describeServerFailure` em `credentials`, `blocked`, `unreachable`, `timeout` ou `expired` — `Failed to fetch` é `blocked`, nunca `unreachable`. O sucesso chama `clearCatalogCache(active.id)` + `ensureCatalog(true)`, invalida o carregamento antigo por geração e confirma com `Conectado · DNS 2`. `user_info` fica em `data/session.ts` apenas em memória e alimenta a linha `Status da conta` (`Ativa`, `Teste`, `Expirada`, `Bloqueada`, tempo restante e `--state-live` abaixo de 30 min). O mesmo teste no “Ajustar servidor” da entrada grava a base no campo, sem criar perfil.
+
+**Evidência:** `npx vitest run` → **90/90** (16 novos: 6 da classificação, 6 do estado da conta e 4 da troca/orçamento/cache); `npx playwright test` → **17/17** (sucesso com catálogo recarregado, foco e hint “responde em”, CORS bloqueado, timeout de 6 s, expirada e bloqueada; nenhuma credencial real nas fixtures); `typecheck` 0; lint 0 erros; build 49,42 kB gzip; `.ipk` 548.384 bytes (`index-D8_EwYIw.js`, SHA-256 `37be65b3…`). `check:contrast` 27/27; `check:legibility` 52/52; `check:compat` 0.
+
+**Pendente:** repetir a troca com os quatro DNS e uma conta real no aparelho; o E2E usa `page.route` e o teste manual com credenciais reais não é versionado.
+
+## Definição de pronto — saída dos comandos
+
+| Comando | Resultado |
+|---|---|
+| `npm run typecheck` | 0 erros (core + web) |
+| `npm test` | 90/90 |
+| `npm run build` | OK, JS moderno 49,42 kB gzip; legado com polyfills |
+| `npm run check:contrast` | 27/27 pares |
+| `npm run check:legibility` | 52/52 declarações |
+| `npm run check:compat` | 0 ocorrências Chrome 53 |
+| `npm run lint` | 0 erros |
+| `npm run test:e2e` | 17/17 |
+| `npm run check:store` | loja pronta (ícones + screenshots + id) |
+
+## Veredito
+
+**APROVADO COM RESSALVAS.** Os gates G0–G6 estão verdes e os blocos 1–6 têm comando e saída correspondentes. Permanecem **não verificados**, sem maquiagem (seção 11 do documento): AVPlay real, boot/60 fps/memória/zapping, soak de 2 h, DRM Widevine, assinatura `.ipk/.wgt/.aab` e render em TV Chromium 53.
+
+---
+
+## BLOCO 12 — Mapa completo P0/P1/P2/P3 (24/12/2026)
+
+**Defeito (auditoria):** onboarding sem M3U/demonstração; bypass de PIN (`verifyPin(pin, null)` e parental sem hash) e classificação ignorada em “Continuar assistindo”; `allowBackup="true"`; `.ipk` antigo; resolução Xtream sondando portas mesmo com resposta HTTP e sem mensagens por causa; webOS prometendo AVPlay sem ter a API no pacote; teclas de mídia Tizen não registradas; Android sem `pauseMedia` garantido, sem teclas de mídia/canal, sem faixas e sem `exit`; reconexão infinita do player; listeners recriados a cada poll; `prefs.quality/subtitles/sounds` não aplicadas; catálogo não recarregado ao remover perfil; `ensureEpg` sem token; TV ao Vivo sem janela; XMLTV síncrono; M3U sem teto; falta de aviso HTTP; cache descartando na ordem errada; favoritos/histórico globais; teclado sem acentos; hash de PIN dependente de WebCrypto; textos fixos sem i18n; documentação desatualizada.
+
+**Correção (arquivos principais):** `packages/core/src/parse/xtream.ts` (kinds `expired`/`disabled`/404/526/HTML, `httpMessage`), `parse/xmltv.ts` (`parseXmltvAsync`), `models.ts` (`Catalog.warnings`, `HistoryEntry.profileId`); `apps/web/src/data/{storage,session,connectionError,repository,http,catalogStore}.ts` (SHA-256 puro, `verifyPin(null)=false`, `writeJSON` booleano, expirada antes de bloqueada, offline→inacessível, `maskUrl`/`failureDetails`, M3U 40 MB, `results`/`shouldProbe`, EPG assíncrono, descarte EPG→catálogo); `config/servers.ts` + `public/servers.json`; `store.ts` (perfis, favoritos/histórico por perfil com migração, cargas por token, parental sem hash bloqueia); `Onboarding/SourceForm` (M3U e demonstração abaixo do login), `ServerPicker` (Detalhes, campo travado no teste), `Settings` (PIN atual para alterar/desligar, servidores dinâmicos), `Home` (classificação no continuar assistindo, avisos parciais), `Player` (refs estáveis, reconexão com limite real, reset ao tocar, overlay ao voltar do segundo plano, preferências de legenda/qualidade), `html5.ts` (qualidade por altura, aviso de MPEG-TS), `native.ts` + `MainActivity.java` (faixas, teclas, `pauseMedia` incondicional, `foreground`, `exit`), `Live` (janela de 80 canais), `VirtualKeyboard` (acentos), `platform.ts`/`main.tsx` (teclas Tizen/mídia/canal), `ui/sounds.ts`, `i18n` (novas chaves pt/en/es), `scripts/package.mjs` (`npx --no-install ares-package`, `LEVEIPTV_GRADLE`), `AndroidManifest.xml` (`allowBackup=false`).
+
+**Evidência:** `npm run typecheck` 0; `npx vitest run` → **126/126** (22 arquivos; novos: `xtream.test.ts`, `storage.test.ts`, `store.test.ts` e ampliações em conexão/sessão/servidores/repositório); `npm run lint` 0 erros (9 avisos de hooks); `npm run test:e2e` → **17/17**; `npm run build` OK (56,64 kB gzip + hls em chunk separado); `check:contrast` 27/27, `check:legibility` 52/52, `check:compat` 0, `check:store` OK; `package:webos` gerou `dist/br.com.leveiptv.app_1.0.0_all.ipk` (571.244 bytes) via `npx --no-install ares-package`; `package:tizen` gerou `build/tizen/app`; APK debug compilado com Gradle 8.7 (`app-debug.apk`, 6.724.131 bytes; `aapt` confirma `allowBackup=0`, `targetSdkVersion=34` e assets `index-CuuL6ghD.js`/`index-legacy-DsPanHUe.js`). `npm run format:check` OK.
+
+**Pendente / limitações documentadas:** execução em TV/emulador (AVPlay Tizen, Media3, D-pad Android, pausa ao sair, transparência, memória/CPU); `targetSdk 36` exige SDK mais novo; CSP adiada por causa do script inline do `plugin-legacy`; webOS sem AVPlay usa HTML5/HLS; MPEG-TS progressivo não toca no player web (aviso); legendas externas não vão ao player nativo; `get_short_epg` não é fonte do guia; `.aab/.wgt` assinados dependem de keystore/certificado do usuário. Guia criado em [`docs/DIAGNOSTICO-CONEXAO.md`](DIAGNOSTICO-CONEXAO.md).
+
+---
+
+## BLOCO 13 — Testes com conta e listas reais (25/12/2026)
+
+**Ambiente:** emulador Android TV (Android 13 / API 33, x86, `LeveIPTV_TV`), APK debug; simulador webOS 26 (1.5.0, Electron) com o build `build/webos/app`. Acesso à internet do emulador por proxy local de teste (porta 8098) e, no simulador webOS, proxy local TLS→HTTP:80 (porta 8110) — nenhum dos dois faz parte do app. Credenciais e listas ficaram só em `/tmp` e foram removidas ao final.
+
+### Conta Xtream real (emulador Android TV)
+
+- [x] Login real: ~4,5 s; catálogo em ~20 s: 2.805 canais, 44.452 filmes e 7.602 séries (72.466/12.921 originais com IDs repetidos por categoria; dedupe), 14,8 MB no IndexedDB, PSS ~90–110 MB; Home ok.
+- [x] TV ao Vivo real: canal “TBC - TV Brasil Central” tocou (vídeo real, áudio/legenda detectados); zapping CH+ trocou para “24H Naruto Shippuden”; HLS ao vivo recarregou aos ~10 s (`currentTime` reseta, buffering).
+- [x] Filme real “A Força em Alerta 2” (1995, 1h39m38s) tocou em ~8 s; provedor redireciona para edge `.xyz`.
+- [x] Série real “A Lei da Atração” (1 temporada): T1 E01–E24 carregaram; E01 tocou em ~2 s (duração 478 s).
+- [x] Busca real “duna”: resultados em ~2,5 s (filmes e séries).
+- [x] Configurações: conta “Ativa · expira em 283 h 50 min”; troca para DNS 2 (`qualquerdnsok.shop`) validou e conectou em <500 ms; DNS alternativo `37274eyrw.shop` responde HTML “XUI.one - Debug Mode” → “Acesso bloqueado” com detalhes; voltou ao DNS 1.
+
+### Listas M3U reais (emulador Android TV) e correção de memória
+
+- **Defeito:** a lista HLS `m3u_plus` tem 134 MB e ~464 mil entradas. Com o teto antigo de 40 MB (~165 mil entradas), o WebView estourou a memória e o renderer caiu (SIGTRAP); o cache da lista parcial (79.407 itens, 44 MB) também derrubava a Home ao renderizar.
+- **Correção:** `MAX_M3U_BYTES = 12 MB` (~51 mil entradas, mesma ordem do Xtream), `MAX_M3U_ENTRIES = 60_000`; `parseM3U` sem `split` (linha a linha, com limite de entradas); `addEpisode` com `Set` (sem O(n²)); `Catalog.truncated` e aviso na Home (`home.m3uTruncated` pt/en/es). Novo teste de limite/CRLF em `m3u.test.ts`.
+- **Evidência:** typecheck 0; vitest **127/127**; lint 0 erros; build OK; APK debug (6.696.206 bytes), `.ipk` 572.420 bytes e `build/tizen/app` regenerados. Recarga da lista real com o build novo: 12 MB em ~12–18 s, Home ok com aviso de lista parcial, catálogo 44.957 canais + 6.348 filmes + 271 séries = 51.576 itens, `truncated: true`, 13,5 MB, PSS ~120 MB estável, sem crash; canal M3U real “TV Brasil HD *” tocou.
+- **Listas com problema (no provedor):** TS do DNS 1 (`output=mpegts`) responde HTTP 200 com 0 bytes; no DNS 2 retorna 137 MB; a lista SSIPTV do usuário veio malformada (`http://e.http://…`) e retorna 404.
+
+### Simulador webOS 26 (build atual)
+
+- [x] O app abre e renderiza a UI completa; com perfil real carregou a Home real (via proxy de teste), TV ao Vivo com 2.805 canais, categorias e EPG real, e o player HTML5/HLS tocou um stream real (redirect 302 para edge `.xyz`; o canal testado, 201027, envia aviso de “falha momentânea” do provedor).
+- **Achado do simulador:** o Chromium do simulador 26 eleva `http://` para `https://` (`HttpsUpgrades`) e o provedor não fala TLS na 443 (handshake failure), então sem o contorno a Home mostra “O servidor demorou para responder”. O provedor responde `Access-Control-Allow-Origin: null` para origem `null` (file:// das TVs), então o CORS em TV webOS/Tizen não bloqueia. O contorno (proxy local TLS→HTTP:80 + flags `--ignore-certificate-errors`/`--disable-web-security`) foi só do teste e não foi incorporado ao app.
+- [ ] Filmes, Séries e Busca no simulador webOS (o foco do Windows foi retomado pelo Chrome do usuário durante o teste); esses fluxos foram verificados no Android TV com a mesma conta.
+
+**Evidência dos comandos:** `npm run typecheck` 0; `npx vitest run` → **127/127** (22 arquivos); `npm run lint` 0 erros (9 avisos); `npm run build` OK (175,28 kB / 57,23 kB gzip; hls 610 kB separado); `package:webos` → `.ipk` 572.420 bytes; `package:tizen` → `build/tizen/app` com assets novos.
+
+**Pendente:** TV física (AVPlay Tizen, Widevine/DRM, desempenho, 60 fps, soak 1–2 h), `.aab/.wgt` assinados, Tizen CLI não instalada, Roku (fase 2).
+
+---
+
+## BLOCO 14 — Ao vivo sem cair, CSS em `file://`, lista vazia do provedor e títulos nulos (25/12/2026)
+
+**Defeito (reproduzido com conta e listas reais):**
+
+1. **TV ao vivo no Android TV parava ou reconectava aos ~9–12 s.** O logcat mostrou `androidx.media3.exoplayer.source.BehindLiveWindowException` em `HlsChunkSource.getNextChunk`. O provedor declara `TARGETDURATION:8` com segmentos de 5,83 s e janela de 35 s (ou target 5/janela 36 s; AMC FHD target 2/janela 12 s); o Media3 segura 3× o target por padrão (24–30 s) e o player sai da janela.
+2. **App web em `file://` (webOS/Tizen) sem estilo.** O Vite gera `<link crossorigin>`; em `file://` o Chromium bloqueia o CSS (origem `null`).
+3. **`get.php` (M3U) e `xmltv.php` devolvem HTTP 200 com 0 bytes em cache na 1ª tentativa**; o app mostrava “lista vazia”.
+4. **Títulos nulos no catálogo Xtream.** Sete filmes (ex.: `stream_id` 151613/152114) e quatro séries vêm com `name`/`title` nulos; apareciam como “?” no destaque da Home e no topo do A–Z.
+5. **`servers.json` era buscado em `file://`** (falha inútil no console).
+
+**Correção (arquivos):** `apps/androidtv/app/src/main/java/br/com/leveiptv/app/MainActivity.java` — HLS ao vivo com `MediaItem.LiveConfiguration.targetOffsetMs = 4000`, `HlsMediaSource.Factory` com `DefaultHttpDataSource` (redirects entre protocolos, timeouts de 15 s) e `onPlayerError` que detecta `ERROR_CODE_BEHIND_LIVE_WINDOW`/`BehindLiveWindowException` e recria a fonte na borda ao vivo (máx. 5 em 60 s), sem propagar erro ao JS; `apps/web/vite.config.ts` — plugin `stripCrossorigin` remove `crossorigin` do HTML gerado; `apps/web/src/data/repository.ts` — `fetchListText` repete até 3 vezes com `_=` anti-cache e mensagem própria para lista vazia (M3U e EPG), e canais/filmes/séries sem nome são descartados no catálogo Xtream; `apps/web/src/data/catalogStore.ts` — chave de cache `v2:` invalida uma vez o catálogo salvo por versões anteriores; `apps/web/src/config/servers.ts` — não busca `servers.json` em `file:`; testes novos em `repository.test.ts` e `idb.test.ts`.
+
+**Evidência (comandos):**
+
+| Comando | Resultado |
+|---|---|
+| `npm run typecheck` | 0 erros |
+| `npx vitest run` | **131/131** (22 arquivos) |
+| `npm run lint` | 0 erros (9 avisos de hooks) |
+| `npm run format:check` | OK |
+| `npm run build` | OK; JS inicial 57,48 kB gzip + hls separado; `crossorigin` no `dist/index.html` = 0 |
+| `npm run package:webos` / `package:tizen` | `.ipk` 573.050 bytes; `build/tizen/app` regenerado (também sem `crossorigin`) |
+| Gradle `assembleDebug` (JDK 17, Gradle 8.7) | APK debug 6.697.259 bytes |
+
+**Android TV (emulador API 33 / Android 13, APK debug, conta real via proxy local de teste):**
+
+- Catálogo recarregado em 47 s (cache v2): destaque e 5 primeiros filmes A–Z com nomes reais (`...E Frankenstein Criou a Mulher`, `...E o Vento Levou` etc.); antes vinham vazios.
+- TV ao vivo: **DICAS DA SEMANA bx** 70 s contínuos (quadros diferentes em 20 s, 50 s e 68 s), 0 avisos e 0 erros; **TCM 10 HD** 25 s (quadros diferentes em 10 s e 23 s); **AMC FHD** (janela de 12 s) teve 1 `BehindLiveWindowException`, reiniciado na borda pelo app (1/5) e seguiu tocando; **Canal Brasil SD** 30 s. Zapping numérico 170/141/145 trocou de canal. No período: 1 linha “reiniciando na borda” no logcat, nenhum “Reconectando…” na tela.
+- **Observação do emulador:** sem decoder de hardware, o relógio de mídia às vezes fica atrás do tempo real e gera o evento de janela; o app recupera sozinho, sem parar. Em TV física com decodificação por hardware isso não é esperado (não verificado).
+- Filme “...E Frankenstein Criou a Mulher”: detalhe `▶ Assistir` e reprodução; série “A Lei da Atração” (24 episódios): episódio tocou de 0,3 s a 12,9 s; busca “duna”: `Duna | Duna | Duna | Duna: Parte Dois | Duna: Parte Três | Duna: A Profecia`.
+- **M3U HLS real:** retry anti-cache visível nos logs (`get.php` sem `_` e depois com `_`), lista parcial (12 MB) com aviso na Home, 80 canais na tela, canal “DICAS DA SEMANA bx” tocou 24 s sem erro.
+- **M3U TS real:** carregou, 80 canais, “DICAS DA SEMANA bx” tocou 24 s (0,7 s → 11,9 s) sem erro.
+- **SSIPTV** (link malformado `http://e.http://…`): tela “Não foi possível carregar sua lista / Não foi possível conectar. Verifique a internet e a URL.” com “Tentar novamente”; sem travar. O provedor não tem rota SSIPTV (404).
+
+**Web `file://` (Chrome, build webOS `build/webos/app`):** CSS aplicado (barra em flex, cards de 340 px); Home com 54 cards e destaque “...E Frankenstein Criou a Mulher”; TV ao Vivo 22 s via hls.js (1920×1080); Filmes 14 s (1800×1080); episódio de série 14 s; busca “duna” com 14 resultados. Erros de console só de imagens de CDN sem DNS.
+
+**Pendente / não verificado:** TV física (AVPlay Tizen/webOS, Widevine/DRM, 60 fps, memória em 1 h, soak de 2 h), simulador webOS (Filmes/Séries/Busca/TV cobertos no Chrome `file://` com o mesmo build legado), `.wgt/.aab` assinados, Tizen CLI, Roku (fase 2).
+
+---
+
+## BLOCO 15 — Verificação do que faltava (25/12/2026, continuação do bloco 14)
+
+**Ambiente:** simulador webOS 26 (1.5.0, Electron/Chromium 132, build `build/webos/app`, proxy local de teste TLS→HTTP:80 na porta 8110 e flags `--proxy-server`/`--ignore-certificate-errors`/`--disable-web-security`); emulador Android TV (Android 13 / API 33, x86, `LeveIPTV_TV`, APK debug, proxy local de teste 8098); Chrome headless (Playwright) para a referência de FPS. Credenciais, listas, proxy, simulador e keystore ficaram só em `Temp` e foram removidos ao final.
+
+### Simulador webOS 26 com a conta real
+
+- Home: destaque "...E Frankenstein Criou a Mulher" e 56 cards.
+- Filmes: 44.469 títulos e 60 cards na grade; filme "...E Frankenstein Criou a Mulher" tocou 14,44 s (`readyState 4`, 1800×1080, `currentTime` avançando).
+- Séries: 7.603 séries; "(AB) A Lei da Atração" (1 temporada, E01–E24); episódio T1E01 tocou 15,86 s (`readyState 4`, 1280×1707).
+- Busca "duna": 14 resultados (Duna 2021/1984/2018, Duna: Parte Dois/Três, Duna: A Profecia, versões 4K/L, Planeta Duna) — igual ao Chrome `file://`.
+- TV ao vivo "DICAS DA SEMANA bx": 23,58 s via hls.js (`readyState 4`, 1920×1080).
+- Sem erro de player na tela. Ao final, localStorage, IndexedDB e CacheStorage do app foram apagados e o simulador/proxy encerrados.
+
+### Soak Android TV — 2 h (14:40–16:40 UTC), monitor a cada 5 min
+
+- **Ao vivo (14:40–15:41, 61 min):** canal 1 "DICAS DA SEMANA bx"; às 15:16, zapping numérico 170 → "TCM 10 HD *" (EPG "Intriga Internacional · 15:15–17:31") tocou. PSS entre 103,9 MB (106.394 kB) e 125,9 MB (128.876 kB); em 1 h (15:40) 122,8 MB (125.792 kB), máximo 125,9 MB (meta ≤ 150 MB atendida no emulador). Logcat: 14 linhas `Erro de reprodução (código 1002)` e 14 `Ao vivo atrás da janela; reiniciando na borda (1/5)`, todas entre 14:40:22 e 15:39:35, recuperadas pelo app; 0 erro na tela, 0 `FATAL EXCEPTION`, processo do app sempre vivo. Capturas às 15:06 com MD5 diferentes e imagem do vídeo ("INSIDIOUS O LONGÍNQUO") confirmam quadros mudando.
+- **Motivo dos reinícios:** o emulador x86 não tem decoder de hardware (decodificação por software, carga do host ~81% em 4 CPUs); o relógio de mídia atrasa além da janela do HLS. Não é esperado em hardware (não verificado).
+- **Filme (15:41–16:10, 29 min):** "...E Frankenstein Criou a Mulher" (duração 5.750,8 s) tocou de `currentTime` 1,2 s a 742,2 s; PSS 127,8 → 131,0 → 130,3 → 131,6 MB (~127–128,5 MB); 0 erro.
+- **Série (16:10–16:40, 30 min):** "(AB) A Lei da Atração" S01E01 (478 s) tocou e avançou sozinha para S01E02, S01E03, S01E04, S01E06 e S01E07 (autoplay; E05 não caiu em medição de 5 min); PSS 106,6–109,2 MB, com pico transitório de 139,8 MB (143.152 kB) na troca de episódio; 0 erro.
+- **Resumo:** 25 medições (14:40:11–16:40:11 UTC), PSS mínimo 98,8 MB (101.217 kB), máximo 139,8 MB (143.152 kB), 0 erro de player na tela, 0 falha fatal, 14 reinícios silenciosos só no ao vivo (fora do ao vivo, `restarts` não mudou). `MONITOR_DONE`, exit 0.
+- **AMC FHD (canal 141), após o soak:** tocou 23,2 s (`currentTime` 23,245, `live: true`, EPG "Crepúsculo · 16:00–18:15"), sem erro na tela.
+
+### AAB de teste assinado (keystore descartável, removido)
+
+- `keytool` RSA 2048, alias `leve-test`, validade 2 dias, em `Temp` (fora do projeto).
+- `gradle bundleRelease --no-daemon` (JDK 17, Gradle 8.7, `ANDROID_HOME` com SDK 36, `LEVEIPTV_KEYSTORE*`): **BUILD SUCCESSFUL em 3m10s** (42 tarefas); `app-release.aab` com **4.191.102 bytes** (~4,0 MB), sha256 `8b1aef42712955960e6e0161972d6f337b274c83322eb6ca0d01cab10df294e2`; contém `base/dex/classes.dex` (8.637.024 bytes), `base/manifest/AndroidManifest.xml` e os assets web atuais.
+- `jarsigner -verify`: exit 0, "jar verified."; avisos esperados de certificado autoassinado, validade curta, ausência de timestamp e leitura por `JarInputStream` (formato AAB; o AGP assina em `signReleaseBundle`).
+- Keystore e AAB apagados; `apps/androidtv/keystore.properties` não existe; nenhum `.jks/.keystore` no projeto.
+
+### FPS de referência (Chrome headless, build webOS, 1920×1080, 54 cards)
+
+- Rolagem de 150 passos de 20 px a cada 16 ms: 164 quadros em 3.692 ms = **44,4 fps**; 0 erro de página. É referência de software no host, não mede TV (60 fps em TV não verificado).
+
+### AVPlay (revisão da API Samsung)
+
+- Ordem `open` → `setListener`/`setDisplayRect` → `prepareAsync` → `play` confirmada; `<object type="application/avplayer">` criado dinamicamente é suportado; `webapis.avplay` não tem `setVolume` (o código já trata volume como opcional; no Tizen o volume é `tizen.tvaudiocontrol`); DRM via `setDrm('WIDEVINE_CDM', 'widevine_license_data', ...)`; `ADAPTIVE_INFO START_TIME` é retomada de live, não "seguir a borda". Nada alterado no código.
+
+### Widevine/DRM
+
+- O emulador expõe `android.hardware.drm.IDrmFactory/widevine`, mas o provedor entrega streams claros (sem DRM): não há licença DRM para exercitar. Widevine em TV física continua não verificado.
+
+**Evidência dos comandos:** `npm run typecheck` 0; `npx vitest run` → **131/131**; `npm run lint` 0 erros (9 avisos); `npm run format:check` OK; `check:contrast`, `check:legibility`, `check:compat`, `check:store` OK; `npx playwright test --list` = 19 testes em 5 arquivos; `aapt` no APK debug: `br.com.leveiptv.app`, `minSdk 21`, `targetSdk 36`, `leanback`, `touchscreen` não obrigatório; sha256 do APK debug `59c899ad09339611bbe3632375a1b551d4fb18df3bf91235d9c739d2136d251e` e do `.ipk` `d18ab5565aa36d5fcdb15ea2f5984c2360017f14195f85f6fed313ba2fe6dee1`.
+
+**Pendente / não verificado:** TV física (AVPlay Tizen/webOS, Widevine/DRM real, 60 fps, memória em 1 h em aparelho, boot a frio, zapping em hardware); `.wgt` de loja e `.aab` de loja com os certificados do usuário; Tizen CLI não instalada (só `sdb`); Roku (fase 2).
+
+---
+
+## BLOCO 16 — Emuladores Tizen TV e webOS 6 no PC e Widevine no Chrome (25/12/2026)
+
+**Ambiente instalado no PC nesta entrega:** Tizen Studio 10.0 (Web CLI, extensão TV e imagem `tv-samsung-10.0-x86_64`) em `C:\tizen-studio`; JRE 8 Temurin em `Temp` só para PM/`em-cli` (o JRE 17 do sistema quebra com `JAXBException`); VM `LeveTV` (HD1080 TV, 1024 MB RAM); emulador webOS 6.0 (VirtualBox 6.1.50, VM `LG webOS TV Emulator 6.0.0` headless) e webOS CLI; Chrome 152 com WidevineCdm (L3).
+
+### Correção webOS/Tizen: HTML clássico em `file://`
+
+- `scripts/package.mjs`: `makeTvHtml()` remove `<script type="module">`/`nomodule` do `index.html` dos pacotes webOS/Tizen e troca `r.crossOrigin="anonymous"` por `0` no `polyfills-legacy-*.js`. Motivo: Chromium 69–79 bloqueia módulos em `file://` por CORS (tela branca) e o SystemJS marca CORS no `file://`.
+- `npm run package:webos` + `ares-install`/`ares-launch` no emulador webOS 6.0: app abriu, onboarding e Home com a conta real.
+
+### Emulador webOS 6.0 (VM VirtualBox, software) com a conta real
+
+- Home renderizada pelo painel CDP (9998): destaque "...E Frankenstein Criou a Mulher" (1967), 54 cards, navegação completa (Início/Filmes/Séries/TV ao Vivo/Buscar/Configurações), perfil `real` ativo.
+- TV ao vivo "DICAS DA SEMANA bx" via hls.js (MSE/blob): `readyState 4`, 1920×1080, `currentTime` 7,02 s, sem erro; zapping numérico `1` → `2`: "FILMES ADICIONADOS NA SEMANA bx" tocou (`readyState 4`, 1920×1080, `currentTime` 48,9 s). Heap JS 61 MB (`performance.memory`).
+- Marcas de boot no documento: `boot` 197 ms, `home-ready` 212 ms, `boot-to-home` 15 ms (não inclui o carregamento dos scripts; não é boot a frio de TV). FPS de rolagem na VM: 12 quadros em 3,1 s ≈ **3,9 fps** (VM sem GPU/3D, software) — não representa TV.
+- Limitações do emulador: `window.webOS.avplay` e `window.avplay` são `undefined` (webOSTV.js 1.2.13 só expõe deviceInfo/fetchApp*/keyboard/libVersion/platform/systemInfo/service), sem Widevine; shell/SSH não acessível, então memória do processo não foi medida (só heap JS).
+
+### Emulador Tizen TV 10.0 (HAXM)
+
+- `em-cli launch` falha com "Your system cannot support HW virtualization" mesmo com `hwVirtualization=false`; o QEMU 2.8 do Tizen precisa de HAXM/WHPX. Em TCG: boot de ~4–5 min, `launchpad` crasha (general protection) e o `sdb` não conecta.
+- **Intel HAXM 7.6.5** instalado (serviço `intelhaxm` RUNNING; CPU i3-4010U Haswell). Lançando `emulator-x86_64.exe -c <vm_launch.conf> -q -enable-hax`: boot em ~30 s, `sdb devices` = `emulator-26101 device LeveTV`.
+- `.wgt` de teste gerado: `tizen certificate` (autor `LeveDev`), perfil `LeveDev` com o distribuidor público do SDK, `tizen package -t wgt -s LeveDev` → `LeveIPTV.wgt` 572.914 bytes; `tizen install` → `install failed[118, -4], reason: Operation not allowed : Load archive info fail` (também sem o privilégio Samsung `avplay`). Causa: desde a Samsung TV Extension 7.0.1 o emulador TV só instala app assinado com **certificado Samsung** (online, exige conta Samsung e DUID) — não há como gerar sem a conta do usuário. `.wgt` de loja e a execução do app no emulador Tizen ficam pendentes desse certificado.
+
+### Widevine/DRM (Chrome 152 no PC)
+
+- Playwright lança o Chrome com `--disable-component-update`, e isso faz `navigator.requestMediaKeySystemAccess('com.widevine.alpha', …)` retornar `NotSupportedError` em todas as configurações. Com `ignoreDefaultArgs: ['--disable-component-update']`, `com.widevine.alpha` é aceito com `SW_SECURE_CRYPTO` (L3) para áudio AAC e vídeo AVC/VP9.
+- Shaka Player 4.7.11 + `angel-one-widevine/dash.mpd` + licença `cwip-shaka-proxy.appspot.com/no_auth`: `loadOk: true`, `MediaKeys` criadas, VP9 768×576 tocando (`currentTime` 2,62 s, `readyState 4`), sem erro.
+- `SW_SECURE_DECRYPT` não é aceito (o Chrome usa `SW_SECURE_CRYPTO`/`SW_SECURE_DECODE`); configuração só com `initDataTypes` sem capabilities também não.
+- O app continua sem exercitar DRM: o provedor entrega streams claros; os emuladores Tizen/webOS não têm Widevine.
+
+**Evidência dos comandos (após a mudança em `scripts/package.mjs`):** `npm run typecheck` 0; `npx vitest run` → **131/131** (22 arquivos); `npm run lint` 0 erros (9 avisos); `npm run format:check` OK; `check:contrast` 27/27; `check:legibility` 52/52; `check:compat` 0 ocorrências; `check:store` OK; `node scripts/package.mjs tizen` regenerou `build/tizen/app` (0 `type="module"`, `webapis.js` presente).
+
+**Pendente / não verificado:** TV física (AVPlay Tizen/webOS, Widevine/DRM real, 60 fps, memória em 1 h em aparelho, boot a frio, zapping em hardware); instalar/rodar o app no emulador Tizen (exige certificado Samsung online); AVPlay e Widevine em emulador (não existem no emulador webOS 6.0; o emulador Tizen 10 não tem DRM); memória do processo no emulador webOS; `.wgt` de loja e `.aab` de loja.
+
+---
+
+## BLOCO 17 — Emulador Tizen TV 7.0 com certificado Tizen local: instala, loga e toca (25/12/2026)
+
+**Causa raiz do emulador TV 10 recusar o `.wgt`:** (1) o `package` do Tizen tem de ter exatamente 10 caracteres (`0-9`, `a-z`, `A-Z`); `LeveIPTV0` (9) gerava `118, -4 Load archive info fail`; corrigido para `LeveIPTV00` (`id="LeveIPTV00.LeveIPTV"`). (2) Desde a TV Extension 7.0.1 o emulador TV exige certificado Samsung (`118, -12`; klog: `unrecognized root CA certificate`); a **TV Extension 7.0** (imagem pública `tv-samsung-public-emulator-image-x86_7.0.6`) aceita certificado Tizen local (autor Tizen + distribuidor público `tizen-distributor-signer.p12`).
+
+- Emulador TV 7.0 instalado sobre o Tizen Studio 10 (`C:\tizen-studio\platforms\tizen-7.0\tv-samsung` + `platforms\common\tv`), VM `LeveTV7` (HD1080-TV, 1024 MB RAM, HAXM). Perfil `LeveDev` (`tizen certificate` + `tizen security-profiles add`): `tizen package -t wgt -s LeveDev` + `tizen install` → `install completed`, `LeveIPTV00.LeveIPTV`.
+- **Tela branca no emulador:** o Tizen aplica CSP padrão `script-src 'self'` (sem `unsafe-inline`) quando o `config.xml` não declara CSP; o `System.import(...)` inline que o `@vitejs/plugin-legacy` gera era bloqueado. `scripts/package.mjs` (`makeTvHtml`) agora grava esse trecho em `assets/tv-boot.js` (script externo do pacote, com `data-src` no `#vite-legacy-entry`) — HTML final sem script inline.
+- **Conta real no emulador (teclado virtual do app + teclado do host):** login → Home com destaque "...E Frankenstein Criou a Mulher" (1967), "TV ao vivo agora", "Filmes em destaque" e menu Início/Filmes/Séries/TV Ao Vivo/Buscar/Configurações. TV ao Vivo: **2.805 canais**, lista de grupos, EPG ("AGORA 14:00 JOGOS DO DIA").
+- **Player (AVPlay):** canal "DICAS DA SEMANA bx" abriu o stream HLS H.264 1920×1080 (`v_decoder_type=HW`, `v_codec=video/x-h264`), tocou de 1027 s a 1122 s (~95 s); o provedor devolveu HTTP 404 num segmento (`x-canal-causa: seq_no_passado`) e o AVPlay emitiu `onErrorMsg`. Zapping pela lista: canal 5 "FUTEBOL - JOGOS DO DIA **" → novo stream (outro DNS), `Buffering Start` → `Buffering End` → `Prepare done` → `PLAYING`. Voltar do player retornou à Home.
+- **Limitação do emulador (não do app):** o AVPlay não renderiza imagem no emulador Tizen TV: `load_so_lib failed: /usr/lib/libvideo-sink-impl.so` e `libvideo-dp-control-impl.so`, `ffdec_h264` com `GST_IS_CAPS` nulo, fila de aplicação crescendo (~15 s) e eventos de buffering/erro sem chegar ao JS (o spinner permanece). O áudio/engine tocam. Plugins mantidos pela Samsung e fóruns confirmam que o AVPlay tem dependência de hardware e não funciona no emulador (flutter-tizen/plugins#777 e #746; tópico "Problems with AVPlayer in the Tizen Emulator").
+- `sdb shell` retorna vazio no emulador TV 7.0 e o Web Inspector/CDP não abre (porta 9222 sem servidor); a interação foi pelo teclado do host/controle remoto da janela do emulador e a verificação pelos logs (`emulator.klog`).
+
+**Evidência dos comandos:** `npm run typecheck` 0; `npx vitest run` → **131/131** (22 arquivos); `npm run lint` 0 erros (9 avisos); `npm run format:check` OK; `check:contrast` 27/27; `check:legibility` 52/52; `check:compat` 0; `check:store` OK; `node scripts/package.mjs tizen` → `build/tizen/app/index.html` sem inline, com `assets/tv-boot.js` e `$WEBAPIS/webapis/webapis.js`; `tizen install` no emulador TV 7.0 → `install completed`.
+
+**Pendente / não verificado:** imagem/áudio do AVPlay em TV física (o emulador não renderiza o plano de vídeo do AVPlay); zapping por CH+/CH−/números no player do emulador (testado pela lista); Widevine/DRM (provedor entrega streams claros); `.wgt` de loja e `.aab` de loja com certificados do usuário; Roku (fase 2).
+
+
+---
+
+## BLOCO 18 — Emulador Tizen TV 7.0: player HTML5 no emulador (imagem) e zapping numérico (25/12/2026)
+
+**Problema:** no emulador TV 7.0 o AVPlay toca o stream mas a tela fica preta. O TDM/vigs do emulador commita a camada de vídeo com `dst: pos(0 0 1x1)` e `display_index(4294967295)` e o stdout do emulador loga `vigs_gl_backend_composite - compositing garbage (plane 0, sfc 1)`: o plano de vídeo do AVPlay não é composto no emulador. Ativar a transparência (`dataset.nativeVideo`) não resolve (o problema é o sink do emulador; a correção de transparência fica para a TV real, onde o AVPlay renderiza em camada nativa atrás da WebView).
+
+**Solução:** no emulador, o app usa o `Html5Player` (`<video>` do WebView, Chromium 94, com HLS nativo — `canPlayType('application/vnd.apple.mpegurl') = "maybe"`), que renderiza imagem e toca HLS; na TV real continua o `AvPlayPlayer` com `data-native-video`.
+- `apps/web/src/platform.ts`: `isTizenEmulator()` — no emulador TV 7.0, `webapis.productinfo.getModel()` lança `NotSupportedError` ("Please check dynamic library of this pepper plugin"); na TV real responde. Outros erros não contam como emulador.
+- `apps/web/src/player/index.ts`: `createPlayerAdapter()` usa o `Html5Player` quando `isTizenEmulator()`.
+- `apps/tizen/config.xml`: privilégio `http://developer.samsung.com/privilege/productinfo`.
+- `apps/web/src/player/avplay.ts`: `dataset.nativeVideo='true'` no attach, `<object>` com fundo transparente e remoção no destroy (mantido para a TV real).
+
+**Testes no emulador (conta real, `.wgt` reinstalado por cima — login preservado):**
+- Canal 1 "Dicas da Semana bx" (stream 204059) mostrou imagem em movimento (ficha "Da Magia à Sedução" com clipe "ALCON ENTERTAINMENT"), overlay com título/grupo/AO VIVO e controles (Voltar, Pausar, Áudio, Legendas, Vol−, Vol+).
+- Zapping por número no player: `2` → 204060 ("Filmes Adicionados na Semana bx", imagem "Filmes Atualizados na semana"), `3` → 201027 ("Futebol - Jogos do Dia *", tela preta), `1` → 204059; confirmado pelo `Curl .../<stream>.m3u8` no log do Streaming Engine. Números/CH+ só surtiram efeito com o overlay escondido; com o overlay visível (foco no botão "Pausar"), não.
+- `PageUp` (CH+) mudou o canal na 1ª rodada (o log do Streaming Engine passou a baixar o 204060); nas rodadas seguintes `PageUp`/`PageDown` via SendInput não acenderam o overlay nem mudaram o canal (não consegui exercitar CH−; o controle remoto real envia keyCode 427/428, já tratado em `channelAction`).
+- `sdb shell` continua vazio/"closed"; `sdb forward tcp:9222 localabstract:...` → `error: unsupported transmission protocol` (sdb 4.2.36) → sem CDP/Web Inspector na porta 9222.
+- Widevine/DRM: sem mudança (provedor entrega streams claros; emulador Tizen sem Widevine). `.wgt`/`.aab` de loja: sem certificados Samsung.
+
+**Evidência dos comandos:** `npm run typecheck` 0; `npx vitest run` → **131/131** (22 arquivos); `npm run lint` 0 erros (9 avisos); `npm run format:check` OK; `check:contrast` 27/27; `check:legibility` 52/52; `check:compat` 0; `check:store` OK; `node scripts/package.mjs tizen` + `tizen package -t wgt -s LeveDev` → `LeveIPTV.wgt` instalado (`Installed the package: Id(LeveIPTV00.LeveIPTV)`).
+
+**Pendente / não verificado:** imagem/áudio do AVPlay em TV real (com `data-native-video` e transparência); CH+/CH− do controle remoto real (o emulador não reproduziu via teclado do host de forma confiável); Widevine/DRM; `.wgt`/`.aab` de loja (certificados Samsung); Roku (fase 2).
+
+---
+
+## BLOCO 19 — Certificado Samsung (online CA) e validação do `.wgt` assinado no emulador TV (26/12/2026)
+
+**Problema:** o `.wgt` só era assinado com perfil Tizen local (autor Tizen + distribuidor público do SDK); não havia certificado Samsung (autor/distribuidor) para assinar como a loja Samsung exige.
+
+**Solução:** gerado o perfil `LeveSamsung` com o Certificate Manager da Samsung (CLI `tizen-sdk-skills`, `certificate-manager`): login Samsung Account pelo navegador (conta `welitonsilvabarbosa7@gmail.com`), autor `CN=LeveIPTV` emitido por `Samsung VD Author CA` (válido 26/12/2026–26/12/2027) e distribuidor público emitido por `VD DEVELOPER Public CA Class` com DUID `XTCJYJZXZBZVK` do emulador TV 7.0 (`sdb -s emulator-26101 shell 0 getduid`).
+- Certificados em `C:/tizen-studio-data/keystore/samsung/LeveSamsung/` (`author.p12`, `distributor.p12`, `author.crt`, `distributor.crt`, `vd_tizen_dev_public2.crt`; senhas cifradas pelo DPAPI em `author.pwd`/`distributor.pwd`). Perfil em `C:/tizen-studio-data/profile/profiles.xml` (ativo).
+- `tizen package -t wgt -s LeveSamsung -- build/tizen/app -o dist` gerou `dist/LeveIPTV.wgt` assinado com autor e distribuidor Samsung; o CA do distribuidor foi copiado para a pasta do keystore (o perfil não depende mais de `Temp`).
+- `dist/LeveIPTV-tizen-app.zip` é a compactação de `build/tizen/app` (para abrir/importar em IDE ou guardar como fonte do pacote).
+
+**Validação no Tizen:** `tizen install -n dist/LeveIPTV.wgt -s emulator-26101` → `Installed the package: Id(LeveIPTV00.LeveIPTV)`; `tizen run -p LeveIPTV00.LeveIPTV -s emulator-26101` → `successfully launched pid = 3962`; janela do emulador mostrou a tela de login do LeveIPTV (app abriu com o `.wgt` assinado pelos certificados Samsung). `keytool -printcert` confirma emissor Samsung e `URIName: URN:tizen:deviceid=XTCJYJZXZBZVK` no distribuidor.
+
+**Pendente / não verificado:** registrar o certificado de autor no Samsung Seller Office (upload do `.wgt` de loja); certificado de distribuidor para TVs reais exige o DUID de cada TV (o perfil atual só cobre o emulador).
+
+## BLOCO 20 — Certificado Samsung e execução pelo VS Code (Tizen Extension) (26/12/2026)
+
+**Problema:** o fluxo de certificado e build precisava funcionar pela IDE ("Visual Studio" da tela = VS Code com a Tizen Extension 10.4.15), não só por CLI.
+
+**Solução:**
+- A Tizen Extension foi configurada (`~/.tizen.path.config` → `{"url": "C:\\tizen-studio"}`), baixou o servidor 10.4.17 em `C:/tizen-studio/server` e instalou os pacotes TV-SAMSUNG/tv-web. O Certificate Manager oficial da extensão (`certificate-manager.exe` 10.1.8) lê os dados em `C:/tizen-studio/server/sdktools/sdk-data`; o perfil `LeveSamsung` e os certificados foram copiados para lá (`profile/profiles.xml`, `keystore/samsung/LeveSamsung/`).
+- **Certificate Manager** (aberto pela extensão): lista `LeveSamsung` com autor `LeveIPTV` (emitido por `Samsung VD Author CA`, expira 26/12/2027) e `Distribution Key file1` (`TizenSDK`, emitido por `VD DEVELOPER Public CA Class`, expira 26/12/2027).
+- Working project definido em `.vscode/settings.json`: `tizen.v2.working.project = C:\\Users\\Usuario\\Desktop\\IPTV\\build\\tizen\\app`. O painel Tizen > Actions habilita *Build Project* / *Run Project*.
+- **Build Project**: gera `build/tizen/app/Debug/app.wgt` assinado com `author.p12`/`distributor.p12` do `LeveSamsung`.
+- **Run Project** (emulador TV 7.0 `LeveTV7`, `emulator-26101`): instala `LeveIPTV00.LeveIPTV` e abre o app; a janela do emulador mostrou a tela de login do LeveIPTV. O deploy rápido (RDS) emite aviso ao tentar gravar `.rds_snapshot.json` no emulador, mas a instalação completa e o launch concluem ("App is launched successfully!").
+- Teste limpo depois: app desinstalado do emulador, emulador parado, atalhos temporários do VS Code removidos.
+
+**Observação:** a janela do VS Code aberta só em `build/tizen/app` não sobe o extension host nesta máquina (timeout de 60 s); use a janela com a pasta `IPTV` e o working project acima. Para usar a UI da extensão sem atalhos manuais: ícone **Tizen** na barra lateral > **Active Targets** (proje
+
+## BLOCO 21 — Instalação do `.wgt` na TV real UN50AU7700GXZD (26/12/2026)
+
+**Problema:** a TV não aceitava conexão `sdb` (`failed to connect`) porque o modo Desenvolvedor estava com Host PC IP `0.0.0.0`.
+
+**Caminho até a instalação:**
+- O painel Developer mode só abriu pelo **Config.** (ícone de engrenagem do painel Apps): `HOME → LEFT → DOWN×4 → ENTER` (Apps), depois `UP×5 → RIGHT×5 → ENTER` (Config.) e o código `12345`. Digitar `12345` direto na lista de Apps não abre o painel nesta TV.
+- O painel guardou o IP errado (`0.0.192.168`) na primeira tentativa; depois de corrigido no controle pelo usuário e reinício, `sdb connect 192.168.18.10:26101` conectou. DUID da TV: `P7CJJ2SSUB3DW` (`sdb -s 192.168.18.10:26101 shell 0 getduid`).
+- Novo distribuidor Samsung gerado com o DUID da TV pelo `certificate-manager` da Samsung (`tizen-sdk-skills`, `generate-samsung-distributor`; login Samsung Account reaproveitado no Chrome do usuário; token temporário removido). O certificado do emulador (`XTCJYJZXZBZVK`) foi substituído; `keytool` confirma `URN:tizen:deviceid=P7CJJ2SSUB3DW`. Perfil `LeveSamsung` continua ativo; cópia em `C:/tizen-studio/server/sdktools/sdk-data` atualizada.
+- **Importante ao empacotar:** apague `build/tizen/app/Debug`, `.tizen-rds`, `author-signature.xml`, `signature1.xml` e `.manifest.tmp` antes do `tizen package` (o *Build Project* do VS Code deixava um `Debug/app.wgt` dentro da pasta e a TV recusava com `118, -12 Invalid file reference. An unsigned file was found`).
+- `tizen install -n dist/LeveIPTV.wgt -s 192.168.18.10:26101` → `Installed the package: Id(LeveIPTV00.LeveIPTV)`; `tizen run -p LeveIPTV00.LeveIPTV -s 192.168.18.10:26101` → `successfully launched pid = 2181`.
+
+**Pendente / não verificado:** a tela da TV não foi vista por foto depois do launch (o `sdb shell` da TV não permitiu `ps`, então não houve confirmação visual do app aberto nem do login/AVPlay na TV real).to ativo) e **Actions** (Build/Run).
+
+---
+
+## BLOCO 22 — Correções de layout, navegação travada e desempenho na TV real (26/12/2026)
+
+**Problemas relatados na TV real UN50AU7700GXZD:** layout cortado (cabeçalho da TV ao Vivo atrás da barra), cards com "(2"/"(3" no lugar da capa e títulos com prefixo "(L)", rolagem travada sem conseguir voltar ao início, e funcionalidades lentas.
+
+**Causas e correções:**
+- A barra do topo sumia ao rolar (`topbar--hidden`); sem ela, as setas para cima não achavam mais o menu Início. A barra agora fica sempre visível (`App.tsx`, `TopBar.tsx`).
+- `PosterGrid` usava janela deslizante (`windowForFocus`), que desmontava os cards acima do foco; ao subir, não havia card acima e o foco travava. Agora a grade só cresce em lotes de 24 (`GRID_PAGE`), sem desmontar nada.
+- TV ao Vivo somava rolagem externa (`.screen`) e interna: `.live` passou a caber em `100vh - header - margem - safe-bottom`, `.screen--fixed` desliga a rolagem externa, e a lista de canais monta lotes de 24 (`CHANNEL_PAGE`).
+- EPG: cada canal varria até 30 mil programas a cada render. `groupProgrammesByChannel` + `programmeAtInList`/`nextProgrammeInList` (busca binária) indexam uma vez (`packages/core/src/parse/xmltv.ts`); `Live.tsx` usa o índice.
+- Busca: `normalize` memoizado (`packages/core/src/search.ts`), resultados limitados a 30 e logos com 4 downloads simultâneos (`imageLoader.ts`).
+- Nomes/capas: `cleanTitle` remove prefixos de idioma `(L)/(D)/(LEG)/(DUB)/(SUB)` de filmes e séries (`sanitize.ts`, `repository.ts`); `initials` ignora pontuação/parênteses, então "(L) 23.5" deixa de virar "(2".
+- Layout: grupos de canais com 14rem, itens sem corte, canal mais compacto, sombra de foco menor e padding na grade.
+
+**Verificação:** `npm run typecheck` 0; `npx vitest run` 131/131; `npm run build` OK; `LeveIPTV.wgt` (576.194 bytes) empacotado com `LeveSamsung`, instalado (`install completed`) e aberto na TV (`successfully launched pid = 829`).
+
+**Pendente / não verificado:** conferência visual na tela da TV (não houve foto após o launch); fluidez real e navegação com o controle na TV precisam ser confirmadas pela usuária.

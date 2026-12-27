@@ -1,0 +1,44 @@
+{
+  "name": "leveiptv",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LeveIPTV - aplicativo de IPTV leve para Smart TV (webOS, Tizen, Android TV, Roku)",
+  "workspaces": [
+    "packages/*",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @leveiptv/web",
+    "admin": "vite apps/admin --host 127.0.0.1 --port 5174",
+    "build": "npm run build -w @leveiptv/web",
+    "preview": "npm run preview -w @leveiptv/web",
+    "typecheck": "npm run typecheck -w @leveiptv/core && npm run typecheck -w @leveiptv/web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
+    "format:check": "prettier --check \"apps/web/src/theme/**/*.css\" \"apps/web/src/data/**/*.ts\" \"apps/web/src/player/**/*.ts\" \"apps/web/src/components/**/*.{ts,tsx}\" \"apps/web/src/screens/Live.tsx\" \"apps/web/src/screens/Search.tsx\" \"apps/web/src/screens/Detail.tsx\" \"packages/core/src/subs/**/*.ts\" \"scripts/*.mjs\" \"*.{ts,mjs,json}\"",
+    "check:contrast": "node scripts/check-contrast.mjs",
+    "check:legibility": "node scripts/check-legibility.mjs",
+    "check:compat": "node scripts/check-compat.mjs",
+    "check:store": "node scripts/check-store.mjs",
+    "assets": "node scripts/gen-assets.mjs",
+    "package:webos": "node scripts/package.mjs webos",
+    "package:tizen": "node scripts/package.mjs tizen",
+    "package:android": "node scripts/package.mjs android"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.65.0",
+    "@webos-tools/cli": "^3.2.6",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "fake-indexeddb": "^6.2.7",
+    "globals": "^17.14.0",
+    "prettier": "^3.9.10",
+    "terser": "^5.51.2",
+    "typescript": "^5.6.3",
+    "typescript-eslint": "^8.72.1",
+    "vitest": "^2.1.9"
+  }
+}

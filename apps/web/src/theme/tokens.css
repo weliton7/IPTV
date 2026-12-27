@@ -1,0 +1,97 @@
+:root {
+  color-scheme: light;
+
+  --bg-base: #f5f8fc;
+  --bg-elevated: #ffffff;
+  --bg-soft: #eef4fb;
+  --bg-overlay: rgba(20, 32, 48, 0.55);
+  --bg-info: #e8f1ff;
+  --bg-danger: #fdecf0;
+  --bg-badge: #121c28;
+  --bg-player: #000000;
+
+  /* 4,70:1 com texto branco (botões, chips, itens de navegação focados). */
+  --brand-primary: #2f6fe0;
+  --brand-primary-dark: #1f57b8;
+  /* Apenas anel de foco e brilho decorativo (3,2:1 como gráfico). */
+  --brand-focus: #4c8dff;
+  /* Preenchimento decorativo: nunca recebe texto branco. */
+  --brand-secondary: #6fd3c7;
+  --accent-warm: #ffb86b;
+
+  --text-primary: #1e2a38;
+  --text-secondary: #55677c;
+  --text-inverse: #ffffff;
+  --border-subtle: #e2e9f2;
+
+  --state-live: #d92d4b;
+  --state-live-fill: #c22743;
+  --state-success: #157a52;
+  --state-warning: #ffc24b;
+  --state-warning-ink: #8a5200;
+  --ink-warm: #33200a;
+  --ink-danger: #9c1730;
+  --ink-warning: #3c2a06;
+
+  /* Escala tipográfica: nada abaixo de 18 px. */
+  --fs-caption: 0.9rem;
+  --fs-body: 1rem;
+  --fs-card: 1.15rem;
+  --fs-subtitle: 1.35rem;
+  --fs-section: 1.6rem;
+  --fs-hero: 2.4rem;
+
+  --shadow-card: 0 4px 16px rgba(30, 42, 56, 0.08);
+  --shadow-focus: 0 6px 16px rgba(47, 111, 224, 0.26);
+  --radius-card: 16px;
+  --radius-button: 8px;
+  --radius-pill: 999px;
+  --safe-x: 5vw;
+  --safe-top: 5vh;
+  --safe-bottom: 5vh;
+  --font-family: 'Inter', 'Poppins', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  --header-height: 4.5rem;
+  --card-w: 12.5rem;
+  --card-h: 18.75rem;
+  --wide-w: 19rem;
+  --wide-h: 11rem;
+  --transition: 150ms ease;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-base: #101826;
+  --bg-elevated: #18212f;
+  --bg-soft: #1f2b3c;
+  --bg-overlay: rgba(4, 9, 16, 0.7);
+  --bg-info: #1b2a44;
+  --bg-danger: #331a24;
+  --text-primary: #eef4fb;
+  --text-secondary: #9fb0c4;
+  --border-subtle: #263244;
+  --state-live: #ff8fa3;
+  --state-live-fill: #c22743;
+  --state-success: #4fd39b;
+  --state-warning-ink: #ffd08a;
+  --ink-danger: #ff9db0;
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.35);
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --card-w: 14rem;
+    --card-h: 21rem;
+    --wide-w: 21.5rem;
+    --wide-h: 12.4rem;
+  }
+}
+
+@media (max-width: 900px) {
+  :root {
+    --card-w: 9rem;
+    --card-h: 13.5rem;
+    --wide-w: 15rem;
+    --wide-h: 8.8rem;
+    --header-height: 4rem;
+  }
+}

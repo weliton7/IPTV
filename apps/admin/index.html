@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LeveIPTV · Painel de TVs</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">Leve<span>IPTV</span> <small>Painel de TVs</small></div>
+      <div id="session-box" class="session" hidden>
+        <span id="session-email"></span>
+        <button id="logout" class="btn btn--ghost" type="button">Sair</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="login-view" class="card login" hidden>
+        <h1>Entrar no painel</h1>
+        <p class="muted">Use a conta de administrador criada no Supabase Auth.</p>
+        <form id="login-form" novalidate>
+          <div class="grid-2">
+            <label>
+              URL do projeto Supabase
+              <input id="login-url" type="url" placeholder="https://seu-projeto.supabase.co" autocomplete="off" required />
+            </label>
+            <label>
+              Chave anon (public)
+              <input id="login-key" type="text" placeholder="eyJhbGciOi..." autocomplete="off" required />
+            </label>
+          </div>
+          <div class="grid-2">
+            <label>
+              E-mail
+              <input id="login-email" type="email" autocomplete="username" required />
+            </label>
+            <label>
+              Senha
+              <input id="login-password" type="password" autocomplete="current-password" required />
+            </label>
+          </div>
+          <p id="login-error" class="alert alert--error" role="alert" hidden></p>
+          <button class="btn btn--primary" type="submit">Entrar</button>
+        </form>
+      </section>
+
+      <section id="app-view" hidden>
+        <nav class="tabs" role="tablist">
+          <button class="tab is-active" data-tab="clientes" type="button" role="tab" aria-selected="true">TVs</button>
+          <button class="tab" data-tab="servidores" type="button" role="tab" aria-selected="false">Servidores</button>
+        </nav>
+
+        <p id="status" class="alert" role="status" hidden></p>
+
+        <section id="tab-clientes" class="tab-panel">
+          <div class="toolbar">
+            <input id="busca" type="search" placeholder="Buscar por nome, MAC ou usuário" />
+            <button id="nova-tv" class="btn btn--primary" type="button">Nova TV</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>MAC / código</th>
+                  <th>Usuário</th>
+                  <th>Servidor</th>
+                  <th>Status</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="clientes-body"></tbody>
+            </table>
+          </div>
+          <p id="clientes-empty" class="muted" hidden>Nenhuma TV cadastrada.</p>
+        </section>
+
+        <section id="tab-servidores" class="tab-panel" hidden>
+          <div class="toolbar">
+            <span class="muted">Endereços base dos provedores Xtream.</span>
+            <button id="novo-servidor" class="btn btn--primary" type="button">Novo servidor</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>URL base</th>
+                  <th>Status</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="servidores-body"></tbody>
+            </table>
+          </div>
+          <p id="servidores-empty" class="muted" hidden>Nenhum servidor cadastrado.</p>
+        </section>
+      </section>
+    </main>
+
+    <dialog id="dialog" class="dialog">
+      <form id="dialog-form" novalidate>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-error" class="alert alert--error" role="alert" hidden></p>
+        <div id="dialog-body"></div>
+        <div class="dialog-actions">
+          <button id="dialog-cancel" class="btn btn--ghost" type="button">Cancelar</button>
+          <button id="dialog-save" class="btn btn--primary" type="submit">Salvar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="./config.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
