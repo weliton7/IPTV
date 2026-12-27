@@ -1,5 +1,6 @@
 import { execSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,8 +25,31 @@ function stage(dir) {
 }
 
 function hasCommand(name, arg) {
-  const result = spawnSync(name, [arg], { shell: true, stdio: 'ignore' });
+  const result = spawnSync(`"${name}" ${arg}`, { shell: true, stdio: 'ignore' });
   return result.status === 0;
+}
+
+/** Acha o Tizen CLI no PATH ou no Tizen Studio padrão (TIZEN_CLI sobrescreve). */
+function findTizenCli() {
+  if (process.env.TIZEN_CLI && existsSync(process.env.TIZEN_CLI)) return process.env.TIZEN_CLI;
+  if (hasCommand('tizen', 'version')) return 'tizen';
+  const candidates = [
+    'C:\\tizen-studio\\tools\\ide\\bin\\tizen.bat',
+    join(homedir(), 'tizen-studio', 'tools', 'ide', 'bin', 'tizen.bat'),
+    'C:\\Program Files\\Tizen Studio\\tools\\ide\\bin\\tizen.bat'
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate) && hasCommand(candidate, 'version')) return candidate;
+  }
+  return '';
+}
+
+/** Usa o perfil ativo do Tizen Studio (TIZEN_PROFILE sobrescreve). */
+function findTizenProfile(tizenCli) {
+  if (process.env.TIZEN_PROFILE) return process.env.TIZEN_PROFILE;
+  const result = spawnSync(`"${tizenCli}" security-profiles list`, { shell: true, encoding: 'utf8' });
+  const match = String(result.stdout || '').match(/^\s*(\S+)\s+O\s*$/m);
+  return match ? match[1] : 'SEU_PERFIL';
 }
 
 /**
@@ -113,17 +137,20 @@ if (target === 'tizen') {
   }
   writeFileSync(tizenIndex, html);
 
-  if (hasCommand('tizen', 'version')) {
+  const tizenCli = findTizenCli();
+  if (tizenCli) {
+    const profile = findTizenProfile(tizenCli);
     mkdirSync(join(root, 'dist'), { recursive: true });
-    console.log('Gerando .wgt com o Tizen CLI (perfil de certificado SEU_PERFIL):');
-    console.log(`  tizen package -t wgt -s SEU_PERFIL -- "${app}" -o "${join(root, 'dist')}"`);
-    execSync(`tizen package -t wgt -s SEU_PERFIL -- "${app}" -o "${join(root, 'dist')}"`, {
+    console.log(`Gerando .wgt com o Tizen CLI (perfil de certificado ${profile}):`);
+    console.log(`  tizen package -t wgt -s ${profile} -- "${app}" -o "${join(root, 'dist')}"`);
+    execSync(`"${tizenCli}" package -t wgt -s ${profile} -- "${app}" -o "${join(root, 'dist')}"`, {
       cwd: root,
       stdio: 'inherit',
       shell: true
     });
   } else {
     console.log('Tizen CLI não encontrada. Estrutura pronta em build/tizen/app.');
+    console.log('Defina TIZEN_CLI com o caminho do tizen.bat ou instale o Tizen Studio.');
     console.log('No Tizen Studio: crie/abra o projeto web, aponte para essas pastas e use Package > Tizen Package.');
   }
 }

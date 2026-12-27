@@ -167,6 +167,8 @@
     var headers = {
       apikey: state.config.anonKey,
       Authorization: 'Bearer ' + token,
+      // Sem Content-Type o PostgREST recebe text/plain e recusa gravações (400).
+      'Content-Type': 'application/json',
       Accept: 'application/json'
     };
     Object.keys(extra || {}).forEach(function (key) {

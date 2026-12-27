@@ -49,18 +49,18 @@ ares-inspect --device tv --app br.com.leveiptv.app
 ## Samsung Tizen (.wgt)
 
 1. Instale o Tizen Studio com o **TV Extension** e crie um certificado em *Certificate Manager* (autor + distribuidor).
-2. Gere a pasta do app:
+2. Gere a pasta do app e o `.wgt` assinado (o script acha o Tizen CLI em `C:\tizen-studio` e usa o perfil ativo do Tizen Studio):
 
 ```bash
-npm run build
-npm run package:tizen     # copia dist + config.xml + icons para build/tizen/app
+npm run package:tizen     # build web + build/tizen/app + dist/LeveIPTV.wgt assinado
 ```
 
-3. No Tizen Studio: *File > Open Project* apontando para `build/tizen/app` (ou crie um projeto Web e copie os arquivos), depois *Project > Build* e *Package > Tizen Package* com o perfil `SEU_PERFIL`.
-   Pelo CLI, com o perfil criado:
+O Tizen CLI precisa de `JAVA_HOME` (nesta máquina: `export JAVA_HOME='C:\Users\Usuario\webOS_TV_SDK\Resources\jre'`). Para usar outro perfil: `TIZEN_PROFILE=MeuPerfil npm run package:tizen`; para outro Tizen CLI: `TIZEN_CLI=caminho/tizen.bat`.
+
+3. Alternativa pelo Tizen Studio: *File > Open Project* apontando para `build/tizen/app` (ou crie um projeto Web e copie os arquivos), depois *Project > Build* e *Package > Tizen Package* com o perfil ativo. Pelo CLI:
 
 ```bash
-tizen package -t wgt -s SEU_PERFIL -- build/tizen/app -o dist
+tizen package -t wgt -s LeveSamsung -- build/tizen/app -o dist
 tizen install -n dist/LeveIPTV.wgt -t SEU_DEVICE
 ```
 
