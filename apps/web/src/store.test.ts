@@ -74,6 +74,52 @@ describe('store: perfis, favoritos/histórico e PIN parental', () => {
     expect(await store.checkParentalPin('1234')).toBe(false);
   });
 
+  it('descarta o catálogo em cache quando o painel troca o servidor da TV ativada', async () => {
+    vi.doMock('./config/activation', () => ({
+      activationConfig: () => ({ url: 'https://projeto.supabase.co', anonKey: 'chave-anon' }),
+      activationConfigured: () => true
+    }));
+    const clearCatalogCache = vi.fn();
+    const loadCatalog = vi.fn(async (_profile: unknown, _options?: { force?: boolean }) => ({
+      channels: [],
+      movies: [],
+      series: [],
+      groups: { live: [], movies: [], series: [] },
+      loadedAt: 1
+    }));
+    vi.doMock('./data/repository', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('./data/repository')>();
+      return { ...actual, clearCatalogCache, loadCatalog, loadEpgData: vi.fn(async () => null) };
+    });
+    const rpc = (servidor: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => [{ usuario_iptv: 'u1', senha_iptv: 's1', servidor_url: servidor }]
+    });
+    const fetchMock = vi.fn(async () => rpc('http://dns1.top'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const store = await import('./store');
+    await store.ensureActivation();
+    expect(store.activeProfile.value?.server).toBe('http://dns1.top');
+    expect(clearCatalogCache).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(rpc('http://dns2.top'));
+    await store.ensureActivation(true);
+    expect(store.activeProfile.value?.server).toBe('http://dns2.top');
+    expect(clearCatalogCache).toHaveBeenCalledWith('ativado');
+    // A segunda chamada é a recarga forçada (force) logo depois da troca.
+    expect(loadCatalog.mock.calls.at(-1)?.[1]).toEqual({ force: true });
+
+    fetchMock.mockResolvedValueOnce(rpc('http://dns2.top'));
+    await store.ensureActivation(true);
+    expect(loadCatalog.mock.calls.at(-1)?.[1]).toEqual({ force: false });
+
+    vi.doUnmock('./data/repository');
+    vi.doUnmock('./config/activation');
+    vi.unstubAllGlobals();
+  });
+
   it('exige PIN correto por classificação depois de definir o PIN', async () => {
     const store = await import('./store');
     store.updatePrefs({ parentalEnabled: true, parentalMaxRating: 14 });

@@ -20,7 +20,7 @@ Aplicativo de IPTV para Smart TV — **LG webOS, Samsung Tizen, Android TV** e n
 ```bash
 npm install
 npm run dev        # http://127.0.0.1:5173
-npm test           # 131 testes (parsers, Xtream, cache/IDB, EPG, legendas, player, categorias, catch-up, imagens, conexão, servidores e conta)
+npm test           # 142 testes (parsers, Xtream, cache/IDB, EPG, legendas, player, categorias, catch-up, imagens, conexão, servidores, ativação e conta)
 npm run typecheck  # TypeScript estrito nos dois pacotes
 npm run lint       # ESLint (0 erros)
 npm run build      # build de produção em apps/web/dist
@@ -44,7 +44,7 @@ Para preencher o app e o painel com o Supabase, cadastre os secrets `VITE_SUPABA
 
 ## Testar na TV LG
 
-O pacote já sai pronto em `dist/br.com.leveiptv.app_1.0.0_all.ipk` — **≈ 573 KB** (573.050 bytes), sem assinatura, para Developer Mode (no webOS o vídeo usa o player HTML5/HLS):
+O pacote já sai pronto em `dist/br.com.leveiptv.app_1.0.0_all.ipk` — **≈ 573 KB** (572.600 bytes), sem assinatura, para Developer Mode (no webOS o vídeo usa o player HTML5/HLS):
 
 ```bash
 npm run package:webos      # build + ares-package
@@ -70,6 +70,8 @@ A lista efetiva vem de [`apps/web/public/servers.json`](apps/web/public/servers.
 Se o endereço não tiver porta, o app tenta primeiro a porta padrão e só sonda as portas usuais de painéis Xtream (8080, 25461, 2095, 2082, 2086, 8000, 8880) se ela falhar por rede/timeout — uma resposta HTTP (404, 526), página HTML ou credenciais já encerram a descoberta com a causa real. A base que responder fica salva no perfil. Para trocar ou acrescentar DNS sem nova versão, edite `public/servers.json`; o comportamento de cada mensagem está em [Diagnóstico de conexão](docs/DIAGNOSTICO-CONEXAO.md).
 
 > **Verificado em 07/11/2026 com uma conta real:** DNS 1, 2 e 3 autenticam na porta 80 (`auth: 1`, `Active`) e devolvem 2.966 canais, 33.738 filmes e 11.292 séries. Na prática use o **DNS 1**: os DNS 2 e 3 redirecionam para HTTPS e o navegador rejeita o TLS deles (`ERR_SSL_VERSION_OR_CIPHER_MISMATCH`). O alternativo (`37274eyrw.shop`) devolve a página do painel XUI em vez da API.
+>
+> **Revalidado em 27/12/2026 com outra conta real:** DNS 1, 2 e 3 respondem `auth: 1`, `Active`; o catálogo traz 2.816 canais, 44.562 filmes e 7.629 séries, e a lista M3U TS em `get.php` do DNS 1 só responde quando vai com cache-buster (`&_=`) — o app já repete com `_=` (2.817 canais TS, 106 grupos; o stream `.ts` responde 200 `video/mp2t`). O alternativo segue devolvendo o HTML do painel XUI.
 
 ## Ativação por MAC e painel de TVs (opcional)
 
@@ -129,5 +131,5 @@ docs/           arquitetura, build, publicação, QA, riscos e textos de loja
 |---|---|---|
 | LG webOS 4.0+ | `.ipk` | Gerado em `dist/br.com.leveiptv.app_1.0.0_all.ipk` (≈ 573 KB); instalar em Developer Mode com `ares-install`. Build legado garante execução no Chromium 53. Player HTML5 + hls.js (o pacote `webOSTV.js` não traz AVPlay) |
 | Samsung Tizen 5.5+ | `.wgt` assinado | `npm run package:tizen` gera `dist/LeveIPTV.wgt` (≈ 581 KB, perfil Samsung `LeveSamsung` para a TV real) e, quando o perfil local `LeveDevEmu` existe, `dist/LeveIPTV-emulador.wgt` (emulador TV 7.0). `npm run tizen:emulator` refaz os pacotes, instala o do emulador em `emulator-26101` e abre o app. Player AVPlay com fallback HTML5 |
-| Android TV | `.aab` / `.apk` | Casca WebView + Media3/ExoPlayer + leanback; APK debug gerado em `apps/androidtv/app/build/outputs/apk/debug/app-debug.apk`; `.aab` assinado requer keystore |
+| Android TV | `.aab` / `.apk` | Casca WebView + Media3/ExoPlayer + leanback. `npm run package:android` gera `dist/LeveIPTV-android-tv.aab` (release assinado, 4.196.986 bytes) e o APK de release assinado fica em `apps/androidtv/app/build/outputs/apk/release/app-release.apk` (5.584.190 bytes, copiado para `dist/LeveIPTV-android-tv.apk`); a assinatura exige o keystore local (veja [Build e assinatura](docs/BUILD.md)) |
 | Roku | `.pkg` | Fase 2 (não implementado nesta entrega) |

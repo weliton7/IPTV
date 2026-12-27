@@ -105,6 +105,26 @@ O manifesto usa `android:allowBackup="false"` (credenciais e PIN não saem por b
 
 O build de release **não** usa a chave de debug. Crie `apps/androidtv/keystore.properties` (fora do controle de versão) com `storeFile`, `storePassword`, `keyAlias` e `keyPassword`, ou defina `LEVEIPTV_KEYSTORE`, `LEVEIPTV_KEYSTORE_PASSWORD`, `LEVEIPTV_KEY_ALIAS` e `LEVEIPTV_KEY_PASSWORD`. Sem isso, `bundleRelease` falha com `GradleException` explicando o que falta.
 
+**APK de release assinado (instalar fora da loja).** Com o keystore configurado, `npm run package:android` gera o `.aab` assinado e basta rodar o `assembleRelease` para o APK:
+
+```bash
+cd apps/androidtv
+./gradlew assembleRelease     # ou: gradle assembleRelease
+# saída: app/build/outputs/apk/release/app-release.apk
+```
+
+Nesta máquina (sem `JAVA_HOME`/`ANDROID_HOME` no ambiente), o build completo foi:
+
+```bash
+export JAVA_HOME='C:\\Users\\Usuario\\android-build-tools\\jdk\\jdk-17.0.20.1+1'
+export ANDROID_HOME='C:\\Users\\Usuario\\android-build-tools\\android-sdk'
+export LEVEIPTV_GRADLE='C:\\Users\\Usuario\\android-build-tools\\gradle-8.7\\bin\\gradle.bat'
+npm run package:android                        # gera o .aab de release assinado
+cd apps/androidtv && "$LEVEIPTV_GRADLE" assembleRelease   # gera o APK de release assinado
+```
+
+Keystore local (fora do Git): `C:/Users/Usuario/android-build-tools/keystore/leveiptv-release.jks`, alias `leveiptv`, com a senha no `leveiptv-release.txt` ao lado e em `apps/androidtv/keystore.properties`. Sem `ANDROID_HOME` no ambiente, o Gradle também aceita `apps/androidtv/local.properties` com `sdk.dir=...` (esse arquivo não está no `.gitignore`; prefira a variável). Resultado de 27/12/2026: `app-release.apk` 5.584.190 bytes, `app-release.aab` 4.196.986 bytes, `apksigner verify` OK (esquemas v1 e v2), `zipalign` OK, `package br.com.leveiptv.app`, `targetSdkVersion 36`, `leanback-launchable-activity` presente, certificado `CN=LeveIPTV` (SHA-256 `220a561a2af05f5d5686f9deabb731be66ab06d23193f12605316edd744bc98b`). Os dois arquivos foram copiados para `dist/LeveIPTV-android-tv.apk` e `dist/LeveIPTV-android-tv.aab`.
+
 Depois, no Android Studio, abra `apps/androidtv` e:
 
 1. Crie o keystore de upload (`Build > Generate Signed Bundle`), guarde `SEU_KEYSTORE.jks` fora do repositório.

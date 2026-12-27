@@ -107,6 +107,14 @@ let activationInFlight: Promise<void> | null = null;
 
 function grantActivatedProfile(credentials: { usuario: string; senha: string; servidor: string }): void {
   const existing = profiles.value.find((profile) => profile.id === ACTIVATED_PROFILE_ID);
+  // Painel trocou o servidor (ou as credenciais) desta TV: o catálogo em cache
+  // aponta para o DNS antigo e precisa ser descartado e buscado de novo.
+  const changed =
+    Boolean(existing) &&
+    (existing?.server !== credentials.servidor ||
+      existing?.username !== credentials.usuario ||
+      existing?.password !== credentials.senha);
+  if (changed) clearCatalogCache(ACTIVATED_PROFILE_ID);
   addProfile({
     id: ACTIVATED_PROFILE_ID,
     name: existing?.name ?? 'Minha conta',
@@ -116,6 +124,7 @@ function grantActivatedProfile(credentials: { usuario: string; senha: string; se
     password: credentials.senha,
     createdAt: existing?.createdAt ?? Date.now()
   });
+  if (changed) void ensureCatalog(true);
 }
 
 /**

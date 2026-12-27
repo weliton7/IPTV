@@ -417,3 +417,28 @@ Todos os números abaixo saíram de execução local (Windows, Node 24, Chromium
 3. TV excluída no painel ("TV excluída."); saída pelo diálogo "Sair do LeveIPTV?" (Voltar → Sair; o botão Início deixa o processo em segundo plano e `tizen run` retoma o estado antigo) e novo `tizen run` (`pid` 4628) → "Dispositivo não ativado" com o mesmo `TV-GUPQ8IZ2`.
 
 **Pendente / não verificado:** catálogo/canais no emulador com a ativação (depende do provedor voltar); atualização do `.wgt` com ativação na TV real `UN50AU7700GXZD` (não respondeu em `192.168.18.10:26101` em 27/12/2026; o `dist/LeveIPTV.wgt` pronto é o assinado com o DUID dela e a TV precisa ser cadastrada no painel ao abrir o pacote novo).
+
+---
+
+## BLOCO 24 — APK Android TV assinado, troca de DNS pelo painel e catálogo real no emulador Tizen (27/12/2026)
+
+**Problema 1 (troca de DNS pelo painel):** com a conta real e o provedor de volta, a TV de teste no emulador carregou o catálogo pelo `DNS 1` (Home com 44.562 filmes, 2.816 canais e 7.629 séries; TV ao Vivo com EPG). Ao trocar o servidor da TV no painel para um endereço inválido (`Alternativo`, `http://37274eyrw.shop`) e reabrir o app, a Home continuou mostrando o catálogo antigo: `loadCatalog` lê o cache por `profile.id` (TTL de 6 h) e `grantActivatedProfile` (em `store.ts`) atualizava o perfil sem descartar o cache nem forçar recarga. A TV ficaria até 6 h com streams do DNS antigo.
+
+**Solução 1:** `grantActivatedProfile` compara servidor, usuário e senha com o perfil `ativado`; quando algo mudou, chama `clearCatalogCache('ativado')` e `ensureCatalog(true)` (recarga forçada, sem ler o cache). Teste novo em `store.test.ts`: "descarta o catálogo em cache quando o painel troca o servidor da TV ativada" (mocks de `activationConfig`, `fetch` e `repository`).
+
+**Validado no emulador (capturas, 27/12/2026, conta real):**
+- TV de teste `TV-GUPQ8IZ2` cadastrada no painel com a conta real no `DNS 1` → Enter em "Atualizar / Tentar novamente" → Home com catálogo real, TV ao Vivo com 2.816 canais, categorias e EPG ("AGORA 14:56 · DICAS DA SEMANA bx"); Filmes 44.562 títulos; Séries 7.629.
+- Troca no painel para `Alternativo` (HTML "XUI.one - Debug Mode") + fechar/reabrir o app (com a correção instalada) → "Não foi possível carregar sua lista · O endereço respondeu, mas não encontrou a API Xtream" (o cache antigo foi descartado; o app seguiu o servidor novo).
+- Troca no painel para `DNS 2` (`http://qualquerdnsok.shop`) → catálogo carrega; de volta para `DNS 1` → catálogo carrega. Tudo sem reinstalar o app, só fechando e abrindo.
+- Player do canal: o app abre o canal e o spinner some, mas no emulador TV 7.0 a área de vídeo fica preta (inclusive em captura por DXGI/ddagrab), sem overlay visível; Esc volta para a lista. O emulador não mostra imagem nem pelos dois caminhos (AVPlay/`<video>`); a imagem do canal precisa ser confirmada na TV real. O stream foi conferido por fora: `.ts` responde 200 `video/mp2t` (7,9 MB) e `.m3u8` devolve playlist HLS com segmentos.
+- Lista M3U TS real (`get.php?...&output=mpegts`): 0 bytes sem cache-buster; com `&_=` o parser do app (`parseM3U`, teto de 60 mil) devolveu 60.000 entradas, 2.817 canais TS e 106 grupos; o primeiro canal (`DICAS DA SEMANA bx`) respondeu 200 `video/mp2t` com sync byte `0x47`.
+
+**Problema 2 (APK Android TV):** só existia APK de debug; não havia APK de release assinado nem keystore.
+
+**Solução 2:** keystore local de release criado fora do Git (`C:/Users/Usuario/android-build-tools/keystore/leveiptv-release.jks`, alias `leveiptv`; senha em `leveiptv-release.txt` ao lado e em `apps/androidtv/keystore.properties`, ambos fora do repositório). `npm run package:android` (Gradle 8.7, JDK 17 e SDK 36 em `C:/Users/Usuario/android-build-tools`) gerou o `.aab` de release assinado; `gradle assembleRelease` gerou o APK de release assinado. Ambos copiados para `dist/LeveIPTV-android-tv.aab` (4.196.986 bytes) e `dist/LeveIPTV-android-tv.apk` (5.584.190 bytes). `apksigner verify` OK (v1+v2), `zipalign` OK, `aapt2`: `br.com.leveiptv.app`, `targetSdkVersion 36`, `leanback-launchable-activity`; certificado `CN=LeveIPTV` (SHA-256 `220a561a2af05f5d5686f9deabb731be66ab06d23193f12605316edd744bc98b`).
+
+**Documentação:** README com a contagem de testes (142 em 23 arquivos), tamanho real do `.ipk` (572.600 bytes), revalidação do provedor em 27/12/2026 e linha do Android TV com os pacotes de release; `docs/BUILD.md` com o passo a passo do APK assinado e a configuração local; `docs/QA.md` atualizado (bloco 24).
+
+**Checks:** `npm run typecheck` 0; `npx vitest run` 142/142 (23 arquivos); `npm run lint` 0 erros; `npm run format:check` OK; checks visuais (contrast 27/27, legibility 52/52, compat 0, store OK).
+
+**Pendente / não verificado:** imagem do canal no emulador Tizen (tela preta; confirmar na TV real); TV real `UN50AU7700GXZD` (não respondeu em `192.168.18.10:26101`). Credenciais reais não foram gravadas no repositório.
