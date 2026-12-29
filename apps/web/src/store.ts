@@ -11,7 +11,9 @@ import {
   type Movie,
   type Preferences,
   type Profile,
-  type Serie
+  type Serie,
+  groupProgrammesByChannel,
+  warmSearchIndex
 } from '@leveiptv/core';
 import { activationConfig } from './config/activation';
 import { checkActivation } from './data/activation';
@@ -238,6 +240,7 @@ export function ensureCatalog(force = false): Promise<void> {
     .then((loaded) => {
       if (token !== catalogGeneration) return;
       catalog.value = loaded;
+      warmSearchIndex(loaded);
       void ensureEpg(force);
     })
     .catch((error: unknown) => {
@@ -262,7 +265,18 @@ export function ensureEpg(force = false): Promise<void> {
   const promise = loadEpgData(profile, { force })
     .then((data) => {
       if (token !== epgGeneration) return;
-      if (data) epg.value = data;
+      if (!data) return;
+      epg.value = data;
+      // Agrupa até 30 mil programas por canal (~0,4 s na TV) em tempo ocioso,
+      // para abrir o TV ao Vivo sem espera.
+      const index = (): void => {
+        groupProgrammesByChannel(data.programmes);
+      };
+      if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(index, { timeout: 3000 });
+      } else {
+        window.setTimeout(index, 600);
+      }
     })
     .catch(() => undefined)
     .finally(() => {

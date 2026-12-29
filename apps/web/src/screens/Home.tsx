@@ -75,24 +75,24 @@ export function HomeScreen() {
   const liveNow = useMemo(() => {
     if (!cat) return [] as Channel[];
     const seen = new Set<string>();
-    return [...recentChannels.value, ...favoriteChannels.value, ...cat.channels.slice(0, 10)]
+    return [...recentChannels.value, ...favoriteChannels.value, ...cat.channels.slice(0, 5)]
       .filter((channel) => {
         if (seen.has(channel.id)) return false;
         seen.add(channel.id);
         return true;
       })
-      .slice(0, 10);
+      .slice(0, 5);
   }, [cat, recentChannels.value, favoriteChannels.value]);
 
   const favorites = useMemo(
-    () => [...favoriteMovies.value, ...favoriteSeries.value].slice(0, 12),
+    () => [...favoriteMovies.value, ...favoriteSeries.value].slice(0, 6),
     [favoriteMovies.value, favoriteSeries.value]
   );
 
   const recent = useMemo(() => {
     if (!cat) return [] as Array<Movie | Serie>;
     const combined: Array<Movie | Serie> = [...cat.movies.slice(-8), ...cat.series.slice(-4)];
-    return combined.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, 12);
+    return combined.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, 6);
   }, [cat]);
 
   const playHero = () => {
@@ -216,7 +216,7 @@ export function HomeScreen() {
 
       {cat.movies.length > 0 && (
         <SectionRow title={t('home.movies')} more={{ onClick: () => navigate({ name: 'movies' }) }}>
-          {cat.movies.slice(0, 16).map((movie) => (
+          {cat.movies.slice(0, 6).map((movie) => (
             <MediaCard
               key={movie.id}
               title={movie.name}
@@ -231,7 +231,7 @@ export function HomeScreen() {
 
       {cat.series.length > 0 && (
         <SectionRow title={t('home.series')} more={{ onClick: () => navigate({ name: 'series' }) }}>
-          {cat.series.slice(0, 16).map((serie) => (
+          {cat.series.slice(0, 6).map((serie) => (
             <MediaCard
               key={serie.id}
               title={serie.name}

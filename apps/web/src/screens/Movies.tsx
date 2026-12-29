@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { navigate } from '../navigation/router';
 import { catalog, catalogError, ensureCatalog } from '../store';
 import { Focusable } from '../components/Focusable';
@@ -6,23 +6,25 @@ import { PosterGrid } from '../components/PosterGrid';
 import { SkeletonGrid } from '../components/Skeleton';
 import { ErrorState } from '../components/StateView';
 import { t } from '../i18n';
+import { moviesForGroup, type MovieSort } from '../data/sort';
 
-type SortMode = 'az' | 'year' | 'recent';
+type SortMode = MovieSort;
 
 export function MoviesScreen() {
   const cat = catalog.value;
   const error = catalogError.value;
   const [group, setGroup] = useState('__all__');
   const [sort, setSort] = useState<SortMode>('az');
+  const contentRef = useRef<HTMLDivElement>(null);
 
   const items = useMemo(() => {
     if (!cat) return [];
-    const list = group === '__all__' ? [...cat.movies] : cat.movies.filter((movie) => (movie.group ?? 'Filmes') === group);
-    if (sort === 'az') list.sort((a, b) => a.name.localeCompare(b.name));
-    else if (sort === 'year') list.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
-    else list.sort((a, b) => (b.added ?? 0) - (a.added ?? 0));
-    return list;
+    return moviesForGroup(cat.movies, group, sort);
   }, [cat, group, sort]);
+
+  useEffect(() => {
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+  }, [group]);
 
   if (error) {
     return (
@@ -41,46 +43,54 @@ export function MoviesScreen() {
   }
 
   return (
-    <section class="page">
-      <div class="section-title" style={{ marginTop: 0 }}>
-        <h2>{t('nav.movies')}</h2>
-        <span class="section-title__count">
-          {items.length} {items.length === 1 ? 'título' : 'títulos'}
-        </span>
-      </div>
-
-      <div class="chips" aria-label="Categorias de filmes">
+    <div class="browse">
+      <div class="browse__groups" aria-label="Categorias de filmes">
         <Focusable
-          class="chip"
-          aria-pressed={group === '__all__'}
+          class="group-item"
+          aria-current={group === '__all__' ? 'true' : 'false'}
           onClick={() => setGroup('__all__')}
           autofocus
         >
           {t('common.all')}
         </Focusable>
         {cat.groups.movies.map((item) => (
-          <Focusable key={item} class="chip" aria-pressed={group === item} onClick={() => setGroup(item)}>
+          <Focusable
+            key={item}
+            class="group-item"
+            title={item}
+            aria-current={group === item ? 'true' : 'false'}
+            onClick={() => setGroup(item)}
+          >
             {item}
           </Focusable>
         ))}
       </div>
 
-      <div class="chips" aria-label="Ordenação">
-        <Focusable class="chip" aria-pressed={sort === 'az'} onClick={() => setSort('az')}>
-          A–Z
-        </Focusable>
-        <Focusable class="chip" aria-pressed={sort === 'year'} onClick={() => setSort('year')}>
-          Mais recentes
-        </Focusable>
-        <Focusable class="chip" aria-pressed={sort === 'recent'} onClick={() => setSort('recent')}>
-          Adicionados
-        </Focusable>
-      </div>
+      <div class="browse__content" ref={contentRef}>
+        <div class="section-title" style={{ marginTop: 0 }}>
+          <h2>{t('nav.movies')}</h2>
+          <span class="section-title__count">
+            {items.length} {items.length === 1 ? 'título' : 'títulos'}
+          </span>
+        </div>
 
-      <PosterGrid
-        items={items}
-        onSelect={(item) => navigate({ name: 'detail', kind: 'movie', id: item.id })}
-      />
-    </section>
+        <div class="chips" aria-label="Ordenação">
+          <Focusable class="chip" aria-pressed={sort === 'az'} onClick={() => setSort('az')}>
+            A–Z
+          </Focusable>
+          <Focusable class="chip" aria-pressed={sort === 'year'} onClick={() => setSort('year')}>
+            Mais recentes
+          </Focusable>
+          <Focusable class="chip" aria-pressed={sort === 'recent'} onClick={() => setSort('recent')}>
+            Adicionados
+          </Focusable>
+        </div>
+
+        <PosterGrid
+          items={items}
+          onSelect={(item) => navigate({ name: 'detail', kind: 'movie', id: item.id })}
+        />
+      </div>
+    </div>
   );
 }

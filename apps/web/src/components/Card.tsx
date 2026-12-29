@@ -3,6 +3,18 @@ import type { Channel } from '@leveiptv/core';
 import { AppImage } from './AppImage';
 import { Focusable } from './Focusable';
 
+const TMDB_PATH = /^(https?:\/\/image\.tmdb\.org\/t\/p\/)(?:original|w\d+(?:_and_h\d+_bestv2)?)(\/)/i;
+
+/**
+ * Capa em tamanho de card (~280 px): no TMDB o provedor entrega 600x900
+ * ("w600_and_h900_bestv2"); decodificar isso na TV custava 200-400 ms por
+ * linha nova. w342 tem a mesma proporção e cobre o card 280x420.
+ */
+export function thumbUrl(url?: string): string | undefined {
+  if (!url) return url;
+  return url.replace(TMDB_PATH, '$1w342$2');
+}
+
 interface MediaCardProps {
   title: string;
   image?: string;
@@ -33,7 +45,7 @@ export function MediaCard(props: MediaCardProps) {
       {props.image ? (
         <AppImage
           class="card__poster"
-          src={props.image}
+          src={thumbUrl(props.image)}
           fallback={initials(props.title)}
           fallbackClass="card__poster card__poster--fallback"
         />

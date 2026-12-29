@@ -158,7 +158,12 @@ export function App() {
 
       <TopBar />
 
-      <main id="screen" class={`screen ${current.name === 'live' ? 'screen--fixed' : ''}`}>
+      <main
+        id="screen"
+        class={`screen ${
+          current.name === 'live' || current.name === 'movies' || current.name === 'series' ? 'screen--fixed' : ''
+        }`}
+      >
         <Screen current={current} />
       </main>
 

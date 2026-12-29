@@ -1,4 +1,4 @@
-import { isTizenEmulator, platform } from '../platform';
+import { platform } from '../platform';
 import type { PlayerAdapter } from './adapter';
 import { AvPlayPlayer, getAvPlay } from './avplay';
 import { Html5Player } from './html5';
@@ -14,9 +14,11 @@ export function createPlayerAdapter(): PlayerAdapter {
   if (native) return new NativePlayer(native);
   if (platform === 'tizen' || platform === 'webos' || platform === 'android') {
     const api = getAvPlay();
-    // No emulador Tizen TV o AVPlay toca o stream mas não renderiza o plano de
-    // vídeo (tela preta); o <video> do WebView toca o HLS nativo com imagem.
-    if (api && !isTizenEmulator()) return new AvPlayPlayer(api);
+    // AVPlay sempre que existir: é o player da TV real. Não usar
+    // webapis.productinfo.getModel() para detectar emulador: na TV real
+    // UN50AU7700 (Tizen 6.0) ele também lança NotSupportedError e o app caía no
+    // <video>, que não toca os canais ao vivo (HLS).
+    if (api) return new AvPlayPlayer(api);
   }
   return new Html5Player();
 }

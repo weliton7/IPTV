@@ -17,6 +17,17 @@ interface AvPlayApi {
   setVolume?(value: number): void;
 }
 
+/** Nome/código do erro do AVPlay (ex.: PLAYER_ERROR_CONNECTION_FAILED) para o aviso na tela. */
+function describeAvError(error: unknown): string {
+  if (!error) return '';
+  if (typeof error === 'string') return error;
+  const data = error as { name?: unknown; message?: unknown; code?: unknown };
+  return [data.name, data.code !== undefined ? `code ${String(data.code)}` : '', data.message]
+    .filter((part): part is string => typeof part === 'string' && part.length > 0)
+    .join(' ')
+    .slice(0, 120);
+}
+
 export function getAvPlay(): AvPlayApi | null {
   if (typeof window === 'undefined') return null;
   const scope = window as unknown as {
@@ -57,10 +68,10 @@ export class AvPlayPlayer implements PlayerAdapter {
     try {
       const box = this.container?.getBoundingClientRect();
       if (box && box.width > 0 && box.height > 0) {
-        this.api.setDisplayRect(box.left, box.top, box.width, box.height);
+        this.api.setDisplayRect(Math.round(box.left), Math.round(box.top), Math.round(box.width), Math.round(box.height));
         return;
       }
-      this.api.setDisplayRect(0, 0, window.innerWidth, window.innerHeight);
+      this.api.setDisplayRect(0, 0, Math.round(window.innerWidth), Math.round(window.innerHeight));
     } catch {
       /* ignore */
     }
@@ -83,20 +94,25 @@ export class AvPlayPlayer implements PlayerAdapter {
     }
 
     // Tizen exige um elemento <object type="application/avplayer"> como plano de vídeo.
+    // Ele precisa ficar direto no <body>: dentro de um contêiner com camada
+    // própria (o player) o plano nativo não aparece e o vídeo fica preto.
     if (platform === 'tizen' && !this.objectEl) {
       const object = document.createElement('object');
       object.setAttribute('type', 'application/avplayer');
       object.setAttribute('aria-hidden', 'true');
-      object.style.cssText =
-        'position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;background:transparent';
-      container.appendChild(object);
+      // Layout e opacidade ficam em global.css (.avplay-surface): o Tizen ignora
+      // o atributo style neste <object> e o plugin desenha um ponto cinza no
+      // centro da caixa (ver docs/CORRECOES.md, bloco 27).
+      object.className = 'avplay-surface';
+      document.body.appendChild(object);
       this.objectEl = object as HTMLObjectElement;
     }
 
-    this.resize();
     window.addEventListener('resize', this.resize);
 
     this.api.open(url);
+    // setDisplayRect só vale depois de open(): antes disso o AVPlay recusa.
+    this.resize();
     this.api.setListener({
       onbufferingstart: () => {
         this.buffering = true;
@@ -113,8 +129,9 @@ export class AvPlayPlayer implements PlayerAdapter {
       onstreamcompleted: () => {
         this.onEnded?.();
       },
-      onerror: () => {
-        this.onError?.('Falha na reprodução. O canal pode estar fora do ar.');
+      onerror: (error: unknown) => {
+        const detail = describeAvError(error);
+        this.onError?.(`Falha na reprodução. O canal pode estar fora do ar.${detail ? ` (${detail})` : ''}`);
       },
       onevent: () => undefined
     });
@@ -122,6 +139,7 @@ export class AvPlayPlayer implements PlayerAdapter {
     await new Promise<void>((resolve, reject) => {
       this.api.prepareAsync(() => {
         try {
+          this.resize();
           if (options.startAt && options.startAt > 1) this.api.seekTo(options.startAt * 1000);
           this.api.setVolume?.(this.volume);
           this.api.play();
@@ -130,7 +148,10 @@ export class AvPlayPlayer implements PlayerAdapter {
         } catch (error) {
           reject(error);
         }
-      }, reject);
+      }, (error: unknown) => {
+        const detail = describeAvError(error);
+        reject(new Error(`Falha na reprodução. O canal pode estar fora do ar.${detail ? ` (${detail})` : ''}`));
+      });
     });
   }
 

@@ -442,3 +442,145 @@ Todos os números abaixo saíram de execução local (Windows, Node 24, Chromium
 **Checks:** `npm run typecheck` 0; `npx vitest run` 142/142 (23 arquivos); `npm run lint` 0 erros; `npm run format:check` OK; checks visuais (contrast 27/27, legibility 52/52, compat 0, store OK).
 
 **Pendente / não verificado:** imagem do canal no emulador Tizen (tela preta; confirmar na TV real); TV real `UN50AU7700GXZD` (não respondeu em `192.168.18.10:26101`). Credenciais reais não foram gravadas no repositório.
+
+---
+
+## BLOCO 25 — Ponto claro no meio da tela na TV real (29/12/2026)
+
+**Sintoma:** na TV `UN50AU7700GXZD`, um ponto claro/azulado arredondado (~40×70 px na tela) fica no meio da tela em Filmes, Séries e TV ao Vivo, inclusive por cima do vídeo (foto da usuária: forma de pílula vertical, bordas nítidas, preenchimento uniforme, sem animação visível).
+
+**Diagnóstico:** nenhuma tela do app desenha esse elemento. Conferido no código: os únicos elementos fixos/centralizados são `.toast` (rodapé, `bottom: 6vh`), `.modal-backdrop`, `.topbar`, `.player__spinner` (anel de 3,2 rem) e `.offline-banner`; o `.caret` da busca tem 2 px de largura e só existe na tela de busca. Não há `<input>`/`contenteditable` (cursor de texto) e nenhum handler de mouse/ponteiro desenha cursor. O app é navegado só pelo controle.
+
+**Causa provável:** ponteiro (cursor de mouse) desenhado pela própria TV. O `config.xml` não declarava `pointing-device-support`, e o valor padrão depende do modelo/firmware (2021+ passou a `disable` só depois de julho/2023). O ponteiro do Tizen fica parado no centro quando o controle não move ponteiro.
+
+**Correção:** `apps/tizen/config.xml` agora declara explicitamente `pointing-device-support="disable"` no `<tizen:setting>` (documentação Samsung: `tizen:setting pointing-device-support='disable'` desliga ponteiro e mouse no app). Nada muda para o controle remoto.
+
+**Verificação:** `npm run build` OK; `npm run package:tizen` OK; `.wgt` reempacotado e assinado com o perfil `LeveSamsung` (`dist/LeveIPTV.wgt`, 581.885 bytes, 29/12/2026 07:19). `config.xml` empacotado contém a linha nova (conferido por `grep`).
+
+**Pendente / não verificado:** instalar e abrir na TV real. Em 29/12/2026, 07:22, a TV respondeu ao ping mas não aceitou `sdb connect 192.168.18.10:26101` e as portas 8001/26101 estavam fechadas (TV em espera/desligada). Se o ponto continuar depois da instalação, a causa é externa ao app (ponteiro do sistema preso ou defeito de painel): testar com a TV no sintonizador normal ou em outro app; desligar a TV na tomada por 1 minuto; remover receptor de mouse/teclado USB.
+
+**Novo teste (29/12/2026, 07:33):** .wgt instalado na TV (novo endereço `192.168.18.12`; `install completed`, `pid 1376`) e o ponto continuou. A usuária enviou foto da tela de abertura do **Prime Video** (outro app, fora do LeveIPTV) com o mesmo ponto claro de ~40×70 px perto do centro, logo abaixo do logo "prime".
+
+**Conclusão:** o ponto não é do app. O app tem só `player__spinner` central (anel), e ele aparece igual em app de terceiro. É o ponteiro (cursor) do sistema da TV parado no centro, ou defeito do painel. O `pointing-device-support="disable"` fica no `config.xml` (correto para app só de controle), mas não remove um ponteiro do sistema.
+
+**Como resolver na TV (fora do app):** remover receptor de mouse/teclado USB e dispositivos Bluetooth pareados; em `Configurações > Geral > Gerenciador de Dispositivos Externos` conferir mouse/teclado; desligar a TV na tomada por 1 minuto; se o ponto aparecer no menu da própria TV, rodar `Suporte > Cuidados com o dispositivo > Autodiagnóstico > Teste de imagem` (aponta defeito de painel).
+
+### BLOCO 26 — Consulta remota ao app na TV real (29/12/2026, 09:05)
+
+Método: build temporário que enviava o DOM ao PC por `fetch`/imagem (webhook.site e depois ntfy.sh), instalado na TV (192.168.18.12).
+
+**Medido na TV:** `window.innerWidth x innerHeight` = **1920x1080**, `devicePixelRatio` 1, navegador Tizen 6.0 (Chromium 76). No Início, `document.elementsFromPoint(960, 540)` devolve só elementos largos e transparentes (`div.section-title` 1728x46 "Continuar assistindo", `div.hero__shade` 1920x480, `span.card__poster` 428x248 com `background rgb(238, 244, 251)`). **Nenhum elemento pequeno e pintado perto do centro.**
+
+**Limitação encontrada:** as versões com `import` de `navigation/router`/`store` no módulo de diagnóstico não enviaram nada da TV (tela provavelmente em branco); as versões anteriores (sem esses imports) enviavam. O `import` foi removido e o app voltou ao build limpo (581.885 bytes), instalado e aberto na TV.
+
+**Cor da mancha nas fotos:** branco azulado, compatível com a cor de imagem `rgb(238, 244, 251)` do app e com o spinner `.player__spinner` (3,2 rem ≈ 51-58 px em 1920). Não confirmado: o diagnóstico não chegou com o player aberto (não foi possível navegar até ele pela rede; `sdb shell` bloqueia teclas/ps/captura).
+
+---
+
+## BLOCO 27 — Ponto claro no centro do player: marcador do objeto AVPlay (29/12/2026, 10:33)
+
+**Problema:** depois de mover o `.player__spinner` para o canto, a usuária informou que o ponto continuou no meio da tela ao assistir filme/série/canal. A foto do vídeo em reprodução (com legenda) mostra o ponto durante a reprodução estável, quando o spinner já não é renderizado (`snapshot.buffering` falso) — logo não era o spinner.
+
+**Causa:** o ponto é o marcador cinza ("grey dot") que o plugin nativo do `<object type="application/avplayer">` desenha no centro da caixa do objeto. O app cria esse objeto em tela cheia (`avplay.ts`) e deixa a página transparente para o vídeo do plano nativo aparecer; o marcador do plugin fica visível no centro (960x540). É o mesmo defeito relatado em `github.com/screentinker/screentinker/issues/1253` e corrigido em `pull/1254`: o Tizen não aplica o atributo `style` nesse `<object>`, então o layout precisa vir da folha de estilo.
+
+**Correção:**
+- `apps/web/src/player/avplay.ts`: o objeto criado no Tizen recebe a classe `avplay-surface` em vez de `style.cssText` inline (`type="application/avplayer"` e `aria-hidden` mantidos).
+- `apps/web/src/theme/global.css`: nova regra `object.avplay-surface` com `position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; opacity: 0; background: transparent; border: 0; pointer-events: none;`. O vídeo continua no plano nativo do AVPlay (`setDisplayRect` em tela cheia); a opacidade 0 esconde só o desenho do plugin.
+- `.player__spinner` permanece no canto (2,5vw / 3vh), fora do centro.
+
+**Verificação:** `npm run typecheck` 0; `npm run build` OK (CSS gerado com `object.avplay-surface{...opacity:0...}`); `npm run package:tizen` OK; `dist/LeveIPTV.wgt` (581.798 bytes, 29/12/2026 10:33) instalado na TV (`install completed`) e aberto (`successfully launched pid = 2393`, DUID `P7CJJ2SSUB3DW`).
+
+**Pendente / não verificado:** conferência visual na tela da TV (não houve captura/tela); confirmar que o ponto sumiu ao abrir filme/série/canal e que a imagem continua aparecendo normalmente.
+
+---
+
+## BLOCO 28 — Categorias de Filmes e Séries na lateral (29/12/2026, 10:45)
+
+**Pedido:** na aba Filmes e Séries, as categorias ficavam em chips na parte de cima; a usuária quis a lista do lado, igual ao TV ao Vivo.
+
+**Correção:**
+- `apps/web/src/theme/global.css`: novas regras `.browse`, `.browse__groups` (coluna de 14rem com borda à direita, rolagem própria, mesma largura da lista do TV ao Vivo) e `.browse__content` (grade à direita com rolagem própria). Reaproveita `.group-item` na lista lateral.
+- `apps/web/src/App.tsx`: `screen--fixed` também nas abas `movies` e `series`, para a rolagem externa ficar desligada (como em `live`) e o cabeçalho não sair da tela.
+- `apps/web/src/screens/Movies.tsx` e `Series.tsx`: categorias passam para `.browse__groups` à esquerda (item "Todos" + categorias), com `.browse__content` à direita para título, ordenação (só em Filmes) e a grade. A rolagem da grade volta ao topo ao trocar de categoria.
+
+**Verificação:** `npm run typecheck` 0; `npm run build` OK (CSS gerado com `.browse__groups{flex:0 0 14rem;...}`); `npm run package:tizen` OK; `dist/LeveIPTV.wgt` (581.975 bytes, 29/12/2026 10:45) instalado na TV (`install completed`) e aberto (`successfully launched pid = 2616`).
+
+**Pendente / não verificado:** conferência visual na tela da TV (não houve captura/tela); confirmar lista lateral e rolagem em Filmes e Séries.
+
+---
+
+## BLOCO 29 — Capas de filmes e séries em letras (Tizen: imagem em blob) (29/12/2026, 11:18)
+
+**Problema:** na TV real, os cards de Filmes e Séries mostravam as iniciais do título no lugar do pôster.
+
+**Diagnóstico medido na TV (Tizen 6.0, 1920x1080):** o catálogo tem 44.630 filmes (43.016 com logo) e 7.644 séries (7.628 com logo). As URLs das capas carregam normalmente por `<img>` direto e por `fetch` CORS 200 (testados um filme em `image.tmdb.org`, uma série em `m.media-amazon.com` e um canal em `i.ibb.co`). O mesmo pedido convertido em `URL.createObjectURL(blob)` dá `img-error` nos três testes, embora o blob tenha conteúdo e o CacheStorage guarde a resposta.
+
+**Causa:** o `AppImage` sempre usava o blob devolvido por `loadCatalogImage` (fetch + CacheStorage). No widget Tizen em `file://`, `<img src="blob:...">` não carrega; o `onError` caía no fallback de iniciais.
+
+**Correção:** `apps/web/src/components/AppImage.tsx`: no Tizen (`platform === 'tizen'`), a imagem usa direto a URL original, sem blob. Em qualquer plataforma, se o blob falhar, o `onError` tenta a URL original antes de desistir. Capas, logos de canal, hero e pôster de detalhe usam o mesmo componente, então todos foram corrigidos juntos. Itens sem URL de imagem no provedor (cerca de 3,6% dos filmes e 16 séries) continuam com as iniciais.
+
+**Verificação:** `npm run typecheck` 0; ESLint sem erros nos arquivos alterados; `npm run package:tizen` OK; `dist/LeveIPTV.wgt` (582.038 bytes, 29/12/2026 11:18) instalado (`install completed`) e aberto na TV (`successfully launched pid = 2054`). Build temporário de diagnóstico removido (`diag.ts`, servidor local e log).
+
+**Pendente / não verificado:** conferência visual na tela da TV (não houve captura/tela); confirmar as capas em Filmes e Séries e ao rolar novas linhas.
+
+## BLOCO 30 — Desempenho: navegação, rolagem, capas e busca (29/12/2026)
+
+**Problema:** a interface ficava lenta ao andar com o controle, rolar Filmes/Séries, trocar de categoria e digitar na busca.
+
+**Causas encontradas:**
+- `navigation/spatial.ts`: a cada tecla, `focusables()` chamava `getComputedStyle` e `getBoundingClientRect` em todos os itens da tela (cards já montados podem passar de centenas), forçando recálculo de estilo em cada passo.
+- `AppImage`: no Tizen (Chromium 76) o atributo `loading="lazy"` não existe; todas as capas montadas na grade baixavam de uma vez.
+- `Movies`/`Series`: ordenar e filtrar até 44 mil filmes com `localeCompare` a cada troca de categoria/ordenação.
+- `packages/core/src/search.ts`: a cada letra digitada normalizava os ~55 mil nomes de novo (o cache global guardava só 8 mil) e usava `split(' ')` por item.
+- Cards com `contain: layout style` para isolar layout/pintura na rolagem.
+
+**Correção:**
+- `spatial.ts`: `isVisible` sem `getComputedStyle` (checa só containers ocultos conhecidos + tamanho do retângulo); `moveFocus` lê cada retângulo uma vez e considera primeiro os itens a até uma tela de distância, usando os distantes só se necessário.
+- `AppImage.tsx`: no Tizen a `<img>` só é criada quando o card chega a 600 px da tela (IntersectionObserver), com o mesmo fallback de iniciais.
+- `data/sort.ts` (novo): listas ordenadas e filtradas por categoria guardadas em cache por catálogo; `Movies.tsx` e `Series.tsx` usam o cache e `Intl.Collator`.
+- `search.ts`: índice normalizado criado uma vez por catálogo; pontuação sem `split`.
+- `global.css`: `contain: layout style` em `.card` e `.channel`.
+
+**Verificação:** ESLint 0 nos arquivos alterados; `npm run typecheck` 0; `npm run package:tizen` OK; `dist/LeveIPTV.wgt` instalado e aberto na TV. Tempo real na TV não foi medido (sem captura de tela).
+
+## BLOCO 31 — Lentidão real na TV: causas medidas e correção (29/12/2026, ~15h)
+
+**Relato:** depois do BLOCO 30 o app ficou ainda mais lento para acessar as telas, navegar e rolar.
+
+**Método (medido na TV `UN50AU7700GXZD`, Tizen 6.0, 1920x1080, 4 núcleos):** build temporário de diagnóstico dentro do app, que dirigia a própria interface (cliques e teclas `ArrowDown`/`ArrowRight` sintéticos), cronometrava cada ação (tempo síncrono + 2 quadros até pintar) e enviava os números por POST em `http://ntfy.sh/<tópico>`; o PC lia os resultados. `performance.now` + `PerformanceObserver('longtask')` identificaram as tarefas longas. Vários testes A/B na mesma sessão, alterando regras CSS já carregadas (o Tizen bloqueia `<style>` inline por CSP — tentativas com `<style>` inline não valiam como teste). Build de diagnóstico removido ao final.
+
+**Medido antes (BLOCO 30):**
+- abrir Filmes: 3,1 s na 1ª vez (0,9 s depois) — `moviesForGroup` reordenava 44.630 filmes com `Intl.Collator`;
+- seta na grade de Filmes: mediana 479 ms (até 1,3 s);
+- seta na lateral de categorias: 62–489 ms; abrir Séries 724 ms; TV ao Vivo 628 ms; Buscar 601 ms; voltar ao Início 1,4 s;
+- abrir TV ao Vivo: tarefa de 378 ms (`groupProgrammesByChannel` em 30 mil programas);
+- Busca: 1,26 s na 2ª letra (índice normalizado dos ~55 mil nomes) e 194–396 ms por letra;
+- trocar categoria em Filmes: 936 ms.
+
+**Causas encontradas (A/B na TV):**
+1. **Animação de foco:** a transição de 150 ms de `transform: scale(1.04)` + `box-shadow` em `:focus` custava 300–700 ms por quadro (o `focus()` sozinho levava 423–606 ms até pintar). Com o CSS desligado, o mesmo foco levava ~17 ms. Tirar a transição ou o transform deixava rápido; só tirar a sombra deixava 148 ms.
+2. **Sombra + canto arredondado/recorte nos cards:** cada repintura da grade custava 250–600 ms; sem `box-shadow` nos cards caiu para 113 ms; sem `border-radius`/`overflow` também 113 ms. Com os dois, o pico voltava.
+3. **Reordenação de 44 mil filmes** (`Intl.Collator`) na 1ª abertura de Filmes: ~2 s.
+4. **Índice de busca** dos 55 mil nomes: ~1,26 s.
+5. **Custo de montar cards:** ~15–20 ms por card na TV (Home com 69 cards, grade com 24, TV ao Vivo com 24 canais).
+6. **EPG:** agrupar 30 mil programas por canal na abertura do TV ao Vivo: ~0,4 s.
+7. **Capas do TMDB em 600x900** (`w600_and_h900_bestv2`) para cards de 280x420: cada capa nova custava ~100–250 ms de decodificação na TV.
+
+**Correção:**
+- `theme/global.css`: foco estático (`outline: 4px solid var(--brand-focus); outline-offset: -3px;`) sem `transform`/`box-shadow`/transição em `:focus` (nav, botões, chips, itens de grupo, canais, episódios, ajustes, opções, teclas, botões do player, linha "ver tudo"); `outline-color` branco em itens de fundo azul (`nav__item`, `btn--primary`, `group-item`, `key`, `row__more`, `player__btn`, chip marcado). `.card` sem `box-shadow` e sem `overflow: hidden` (o pôster mantém os cantos de cima arredondados por `border-radius`); `.key` sem sombra; `.hero__art` sem `filter: saturate()`.
+- `data/sort.ts`: "A–Z" usa a ordem do catálogo (já ordenado em `sortCatalog`); só "Ano"/"Adicionados" ordenam (comparação numérica).
+- `packages/core/src/search.ts`: índice normalizado em segundo plano (`warmSearchIndex`, pedaços de 700 nomes em `requestIdleCallback`, chamado em `store.ts` ao carregar o catálogo); `searchCatalog` pontua em `Uint8Array`, escolhe por faixa de pontuação e guarda só os 15 melhores empates (sem ordenar milhares com `localeCompare`, sem alocar objeto por resultado).
+- `packages/core/src/parse/xmltv.ts`: `groupProgrammesByChannel` memorizado por lista (WeakMap) e aquecido em tempo ocioso em `store.ts`.
+- `components/AppImage.tsx`: um único `IntersectionObserver` compartilhado (antes um por card), margem de 900 px.
+- `components/Card.tsx`: `thumbUrl` troca a capa do TMDB para `w342` (342x513 cobre o card 280x420).
+- `components/PosterGrid.tsx`: `GRID_PAGE` 24 → 15; `screens/Live.tsx`: `CHANNEL_PAGE` 24 → 12; `screens/Home.tsx`: 6 filmes/séries, 5 canais, 5–6 nas demais linhas (Home ~38 cards em vez de 69); `screens/Search.tsx`: 15 resultados.
+
+**Medido depois (mesma sequência, na TV):**
+- abrir Filmes 300 ms (era 3,1 s); lateral 30–37 ms (era 62–489); 1º card 35 ms; seta na grade: mediana 115 ms, 27–261 ms (era mediana 479, até 1,3 s); trocar categoria 680 ms (era 936);
+- abrir Séries 130 ms (era 724); seta na grade de séries 99 ms; categoria de séries 221 ms; abrir TV ao Vivo 417 ms (era 628); lateral 24–34 ms; canais 59 ms (era 44–254);
+- abrir Buscar 200 ms (era 601); digitar: 133–277 ms por letra (era 1,26 s + 194–396); setas nos resultados 25 ms;
+- voltar ao Início 230 ms (era 1,4 s); setas na Home 23–116 ms (picos de 364–834 ms quando capas novas chegam/decodificam).
+
+**Restante / limitações:** a Home fica pronta ~8,6–10,3 s após abrir o app (leitura do catálogo de 44 mil itens do IndexedDB — não mudou); ainda há picos de 200–400 ms quando uma linha nova de capas é decodificada na TV e a troca de categoria na grade leva ~680 ms (monta 15 cards + capas). Nada disso foi conferido visualmente na tela (sem captura).
+
+**Verificação:** `npm run typecheck` 0; ESLint 0 erros nos arquivos alterados; `npx vitest run` OK (core, 42 testes); `npm run package:tizen` OK; build limpo (sem diagnóstico) instalado e aberto na TV; `sdb kill-server` ao final; temporários removidos.

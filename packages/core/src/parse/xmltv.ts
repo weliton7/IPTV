@@ -165,13 +165,20 @@ function safeIcon(value: string | undefined): string | undefined {
  * Agrupa os programas por canal uma única vez. A lista de entrada já vem
  * ordenada por início, então cada canal herda a ordem e a busca vira binária.
  */
+// Agrupar até 30 mil programas custa ~0,3 s na TV; o resultado fica guardado
+// por lista de programas (a mesma lista do EPG em cache).
+const programmeIndexCache = new WeakMap<XmltvProgramme[], Map<string, XmltvProgramme[]>>();
+
 export function groupProgrammesByChannel(programmes: XmltvProgramme[]): Map<string, XmltvProgramme[]> {
+  const cached = programmeIndexCache.get(programmes);
+  if (cached) return cached;
   const index = new Map<string, XmltvProgramme[]>();
   for (const programme of programmes) {
     const list = index.get(programme.channel);
     if (list) list.push(programme);
     else index.set(programme.channel, [programme]);
   }
+  programmeIndexCache.set(programmes, index);
   return index;
 }
 

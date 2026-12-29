@@ -53,6 +53,28 @@ export function isTizenEmulator(): boolean {
   }
 }
 
+/** Diagnóstico curto do ambiente de player, exibido na tela de erro. */
+export function playerDiagnostics(): string {
+  const win = (typeof window !== 'undefined' ? window : {}) as PlatformWindow & {
+    avplay?: unknown;
+    MediaSource?: unknown;
+  };
+  const info = win.webapis?.productinfo;
+  let model = 'none';
+  if (info && typeof info.getModel === 'function') {
+    try {
+      model = String(info.getModel() ?? '').slice(0, 16) || 'empty';
+    } catch (error) {
+      model = (error as { name?: string } | null)?.name || 'error';
+    }
+  }
+  const avplay = win.webapis?.avplay || win.avplay ? 1 : 0;
+  const webapis = win.webapis ? 1 : 0;
+  return `plat=${platform} webapis=${webapis} avplay=${avplay} model=${model} emu=${isTizenEmulator() ? 1 : 0} mse=${
+    typeof win.MediaSource === 'function' ? 1 : 0
+  }`;
+}
+
 /**
  * No Tizen, teclas de mídia do controle só chegam ao app depois de registradas.
  * Falha em um nome não impede o registro dos demais nem o resto do app.

@@ -18,11 +18,11 @@ export function setBackHandler(handler: (() => boolean) | null): void {
 }
 
 function isVisible(element: HTMLElement): boolean {
+  // getComputedStyle por candidato force recalculo de estilo e travava a
+  // navegação em listas grandes. Containers ocultos do app são conhecidos.
+  if (element.closest('.topbar--hidden, .player__overlay--hidden')) return false;
   const rect = element.getBoundingClientRect();
-  if (rect.width < 2 || rect.height < 2) return false;
-  const style = window.getComputedStyle(element);
-  if (style.visibility === 'hidden' || style.display === 'none') return false;
-  return Number(style.opacity || '1') > 0.05;
+  return rect.width >= 2 && rect.height >= 2;
 }
 
 /** Com um modal aberto, a navegação fica restrita a ele. */
@@ -34,9 +34,12 @@ export function focusables(scope: ParentNode = activeScope()): HTMLElement[] {
   return Array.from(scope.querySelectorAll<HTMLElement>(SELECTOR)).filter(isVisible);
 }
 
-function inViewport(element: HTMLElement): boolean {
-  const rect = element.getBoundingClientRect();
+function inViewportRect(rect: DOMRect): boolean {
   return rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth;
+}
+
+function inViewport(element: HTMLElement): boolean {
+  return inViewportRect(element.getBoundingClientRect());
 }
 
 export function focusFirst(scope: ParentNode = activeScope()): boolean {
@@ -76,16 +79,27 @@ export function moveFocus(direction: Direction): boolean {
   }
 
   const base = active.getBoundingClientRect();
-  const candidates = focusables();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
 
-  const pick = (allowOffscreen: boolean): HTMLElement | null => {
+  // Lê cada retângulo uma vez e separa o que está perto da tela (até uma tela
+  // de distância). Em grades longas, os cards já montados fora dessa faixa não
+  // entram no cálculo, então cada tecla custa o mesmo mesmo com centenas de itens.
+  const nearCandidates: Array<{ element: HTMLElement; rect: DOMRect }> = [];
+  const farCandidates: Array<{ element: HTMLElement; rect: DOMRect }> = [];
+  for (const candidate of focusables()) {
+    if (candidate === active || candidate.contains(active) || active.contains(candidate)) continue;
+    const rect = candidate.getBoundingClientRect();
+    const close = rect.bottom > -vh && rect.top < vh * 2 && rect.right > -vw && rect.left < vw * 2;
+    (close ? nearCandidates : farCandidates).push({ element: candidate, rect });
+  }
+
+  const pick = (list: Array<{ element: HTMLElement; rect: DOMRect }>, allowOffscreen: boolean): HTMLElement | null => {
     let best: HTMLElement | null = null;
     let bestScore = Number.POSITIVE_INFINITY;
 
-    for (const candidate of candidates) {
-      if (candidate === active || candidate.contains(active) || active.contains(candidate)) continue;
-      if (!allowOffscreen && !inViewport(candidate)) continue;
-      const rect = candidate.getBoundingClientRect();
+    for (const { element: candidate, rect } of list) {
+      if (!allowOffscreen && !inViewportRect(rect)) continue;
 
       let primary = 0;
       let secondary = 0;
@@ -127,7 +141,11 @@ export function moveFocus(direction: Direction): boolean {
   // Prefere o que já está na dobra; se nada existir naquela direção, aceita um
   // candidato fora dela e rola até ele. Descartar em silêncio transformava
   // conteúdo fora do viewport em conteúdo inacessível ao controle remoto.
-  const best = pick(false) ?? pick(true);
+  const best =
+    pick(nearCandidates, false) ??
+    pick(nearCandidates, true) ??
+    pick(farCandidates, false) ??
+    pick(farCandidates, true);
   if (!best) return false;
   focusElement(best);
   playUiSound('move');

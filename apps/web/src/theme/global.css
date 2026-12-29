@@ -158,10 +158,6 @@ button {
   font-weight: 600;
   color: var(--text-secondary);
   white-space: nowrap;
-  transition:
-    background var(--transition),
-    color var(--transition),
-    transform var(--transition);
 }
 
 .nav > .nav__item + .nav__item {
@@ -180,30 +176,24 @@ button {
 
 .nav__item:focus,
 .nav__item.focused {
-  outline: none;
   background: var(--brand-primary);
   color: var(--text-inverse);
+  outline-color: var(--text-inverse);
 }
 
 /* ---------- Foco universal ---------- */
 
+/* Foco sem animação: na TV, a transição de transform/box-shadow no foco
+   custava 300-700 ms por quadro (medido na TV) e travava a navegação.
+   O contorno sólido (outline) não muda layout nem cria camada. */
 .focusable {
   outline: none;
   border-radius: var(--radius-card);
-  transition:
-    transform var(--transition),
-    box-shadow var(--transition),
-    border-color var(--transition),
-    background var(--transition);
 }
 
 .focusable:focus {
-  outline: none;
-  box-shadow:
-    0 0 0 3px var(--brand-focus),
-    var(--shadow-focus);
-  transform: scale(1.04);
-  z-index: 5;
+  outline: 4px solid var(--brand-focus);
+  outline-offset: -3px;
 }
 
 /* ---------- Botões ---------- */
@@ -219,10 +209,6 @@ button {
   font-weight: 600;
   padding: 0.7rem 1.25rem;
   cursor: pointer;
-  transition:
-    background var(--transition),
-    color var(--transition),
-    transform var(--transition);
 }
 
 .btn > * + * {
@@ -245,45 +231,31 @@ button {
   border-color: rgba(217, 45, 75, 0.45);
 }
 
-.btn:focus {
-  outline: none;
-  box-shadow:
-    0 0 0 3px var(--brand-focus),
-    var(--shadow-focus);
-  transform: scale(1.04);
-}
-
 .btn--primary:focus {
-  box-shadow:
-    0 0 0 3px var(--text-inverse),
-    0 0 0 6px var(--brand-focus);
+  outline-color: var(--text-inverse);
 }
 
 /* ---------- Cards ---------- */
 
 .card {
   position: relative;
+  contain: layout style;
   width: var(--card-w);
   flex: 0 0 auto;
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  overflow: hidden;
-  box-shadow: var(--shadow-card);
+  /* Sem box-shadow e sem overflow:hidden (recorte arredondado): na TV, sombra
+     + recorte fazia cada repintura da grade custar ~250-500 ms (medido na TV).
+     As pontas arredondadas do pôster vêm de .card__poster. */
   text-align: left;
   padding: 0;
   cursor: pointer;
-  transition:
-    transform var(--transition),
-    box-shadow var(--transition);
 }
 
 .card:focus {
-  outline: none;
-  box-shadow:
-    0 0 0 3px var(--brand-focus),
-    var(--shadow-focus);
-  transform: scale(1.04);
+  outline: 4px solid var(--brand-focus);
+  outline-offset: -4px;
 }
 
 .card__poster {
@@ -292,6 +264,7 @@ button {
   display: block;
   object-fit: cover;
   background: linear-gradient(150deg, var(--bg-soft), #e2f0ee);
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
 }
 
 .card__poster--fallback {
@@ -449,10 +422,9 @@ button {
 }
 
 .row__more:focus {
-  outline: none;
   background: var(--brand-primary);
   color: var(--text-inverse);
-  transform: scale(1.04);
+  outline-color: var(--text-inverse);
 }
 
 /* ---------- Hero ---------- */
@@ -484,7 +456,6 @@ button {
   background-size: cover;
   background-position: center;
   opacity: 0.35;
-  filter: saturate(1.05);
 }
 .app-image--loading {
   display: block;
@@ -612,10 +583,8 @@ button {
   color: var(--text-inverse);
 }
 
-.chip:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--brand-focus);
-  transform: scale(1.04);
+.chip[aria-pressed='true']:focus {
+  outline-color: var(--text-inverse);
 }
 
 /* ---------- TV ao vivo ---------- */
@@ -674,10 +643,9 @@ button {
 }
 
 .group-item:focus {
-  outline: none;
   background: var(--brand-primary);
   color: var(--text-inverse);
-  transform: scale(1.02);
+  outline-color: var(--text-inverse);
 }
 
 .live__channels {
@@ -711,6 +679,52 @@ button {
   display: none;
 }
 
+/* ---------- Filmes e Séries: categorias à esquerda, grade à direita ---------- */
+
+.browse {
+  display: flex;
+  height: calc(100vh - var(--header-height) - 0.5rem - var(--safe-bottom));
+  margin-top: calc(var(--header-height) + 0.5rem);
+  overflow: hidden;
+  min-height: 0;
+}
+
+.browse__groups {
+  flex: 0 0 14rem;
+  width: 14rem;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0.2rem 0.6rem 1rem 0.1rem;
+  border-right: 1px solid var(--border-subtle);
+  margin-right: 1.2rem;
+  scrollbar-width: none;
+  scroll-padding: 0.5rem 0;
+}
+
+.browse__groups > * + * {
+  margin-top: 0.35rem;
+}
+
+.browse__groups::-webkit-scrollbar {
+  display: none;
+}
+
+.browse__content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.2rem 0.5rem 2rem 0.2rem;
+  scrollbar-width: none;
+}
+
+.browse__content::-webkit-scrollbar {
+  display: none;
+}
+
 .channel-row {
   display: flex;
   align-items: stretch;
@@ -727,6 +741,7 @@ button {
 .channel {
   display: flex;
   align-items: center;
+  contain: layout style;
   padding: 0.5rem 0.7rem;
   border-radius: 14px;
   background: var(--bg-elevated);
@@ -735,13 +750,7 @@ button {
   text-align: left;
 }
 
-.channel:focus {
-  outline: none;
-  box-shadow:
-    0 0 0 3px var(--brand-focus),
-    var(--shadow-focus);
-  transform: scale(1.01);
-}
+/* Foco do canal, episódio, ajuste, opção e tecla: contorno padrão de .focusable. */
 
 .channel__num {
   width: 2.6rem;
@@ -892,14 +901,6 @@ button {
   text-align: left;
 }
 
-.episode:focus {
-  outline: none;
-  box-shadow:
-    0 0 0 3px var(--brand-focus),
-    var(--shadow-focus);
-  transform: scale(1.01);
-}
-
 .episode__num {
   font-weight: 700;
   color: var(--brand-primary);
@@ -1036,7 +1037,6 @@ button {
   font-weight: 600;
   font-size: var(--fs-body);
   cursor: pointer;
-  box-shadow: var(--shadow-card);
 }
 
 .key--wide {
@@ -1044,13 +1044,9 @@ button {
 }
 
 .key:focus {
-  outline: none;
   background: var(--brand-primary);
   color: var(--text-inverse);
-  box-shadow:
-    0 0 0 3px var(--brand-focus),
-    var(--shadow-focus);
-  transform: scale(1.03);
+  outline-color: var(--text-inverse);
 }
 
 .search-empty {
@@ -1101,14 +1097,6 @@ button {
   text-align: left;
   color: var(--text-primary);
   font-size: var(--fs-body);
-}
-
-.setting:focus {
-  outline: none;
-  box-shadow:
-    0 0 0 3px var(--brand-focus),
-    var(--shadow-focus);
-  transform: scale(1.01);
 }
 
 .setting__label {
@@ -1223,12 +1211,6 @@ button {
 .option[aria-busy='true'] {
   border-color: var(--brand-primary);
   background: var(--bg-info);
-}
-
-.option:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--brand-focus);
-  transform: scale(1.01);
 }
 
 @keyframes fade-in {
@@ -1553,12 +1535,35 @@ html[data-native-video='true'] .player__surface {
   background: transparent;
 }
 
+/* Objeto do AVPlay no Tizen. O plugin desenha um ponto cinza no centro da
+   caixa dele ("grey dot"): com a página transparente para o vídeo aparecer,
+   esse ponto fica visível no meio da tela. O vídeo sai no plano nativo, atrás
+   da página; opacity:0 esconde só o desenho do plugin. A regra precisa estar
+   na folha de estilo: o Tizen não aplica o atributo style nesse <object>
+   (https://github.com/screentinker/screentinker/pull/1254). */
+object.avplay-surface {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  opacity: 0;
+  background: transparent;
+  border: 0;
+  pointer-events: none;
+}
+
 .player__overlay {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
   left: 0;
+  /* Camada própria: no WebView Tizen o plano de vídeo do <video> cobre o
+     conteúdo HTML que não é composto numa camada separada. */
+  z-index: 2;
+  transform: translateZ(0);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1685,27 +1690,34 @@ html[data-native-video='true'] .player__surface {
 }
 
 .player__btn:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--text-inverse);
-  transform: scale(1.04);
+  outline-color: var(--text-inverse);
 }
 
 .player__spinner {
+  /* Fora do centro: um anel claro no meio da tela aparece como um ponto
+     branco por cima do vídeo na TV (ver docs/CORRECOES.md, bloco 26). */
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 3.2rem;
-  height: 3.2rem;
-  margin: -1.6rem 0 0 -1.6rem;
+  left: 2.5vw;
+  bottom: 3vh;
+  width: 2.2rem;
+  height: 2.2rem;
   border-radius: 50%;
-  border: 4px solid rgba(255, 255, 255, 0.18);
+  border: 3px solid rgba(255, 255, 255, 0.18);
   border-top-color: var(--text-inverse);
   animation: spin 900ms linear infinite;
+  /* Camada própria: sem ela o plano de vídeo do Tizen cobre o indicador. */
+  z-index: 3;
+  transform: translateZ(0);
 }
 
 @keyframes spin {
+  /* translateZ(0) nos dois quadros: a animação substitui o transform do
+     elemento e, sem ele, o plano de vídeo do Tizen cobre o indicador. */
+  from {
+    transform: translateZ(0) rotate(0deg);
+  }
   to {
-    transform: rotate(360deg);
+    transform: translateZ(0) rotate(360deg);
   }
 }
 
@@ -1713,7 +1725,6 @@ html[data-native-video='true'] .player__surface {
   position: absolute;
   left: 50%;
   top: 8vh;
-  transform: translateX(-50%);
   background: var(--state-warning);
   color: var(--ink-warning);
   border-radius: var(--radius-pill);
@@ -1721,6 +1732,7 @@ html[data-native-video='true'] .player__surface {
   font-weight: 700;
   font-size: var(--fs-caption);
   z-index: 5;
+  transform: translateX(-50%) translateZ(0);
 }
 
 .player__next {
@@ -1734,6 +1746,7 @@ html[data-native-video='true'] .player__surface {
   border-radius: 18px;
   padding: 1.1rem 1.2rem;
   z-index: 6;
+  transform: translateZ(0);
 }
 
 .player__next h3 {
@@ -1761,6 +1774,7 @@ html[data-native-video='true'] .player__surface {
   padding: 3rem;
   background: rgba(5, 10, 18, 0.94);
   z-index: 8;
+  transform: translateZ(0);
 }
 
 .player__error h2 {

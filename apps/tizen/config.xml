@@ -20,7 +20,8 @@
                  background-support="disable"
                  encryption="disable"
                  install-location="auto"
-                 hwkey-event="enable"/>
+                 hwkey-event="enable"
+                 pointing-device-support="disable"/>
   <tizen:privilege name="http://tizen.org/privilege/internet"/>
   <tizen:privilege name="http://tizen.org/privilege/network.get"/>
   <!-- webapis.network.getMac() (ativação por MAC) exige o privilégio da Samsung. -->

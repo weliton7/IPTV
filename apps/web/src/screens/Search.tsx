@@ -33,7 +33,9 @@ async function open(result: SearchResult): Promise<void> {
 export function SearchScreen() {
   const [term, setTerm] = useState('');
   const cat = catalog.value;
-  const results = useMemo(() => searchCatalog(cat, term, 30), [cat, term]);
+  // 15 resultados (3 linhas): montar/atualizar 30 cards a cada letra custava
+  // ~250 ms na TV; 15 cobre a área visível e mantém a digitação leve.
+  const results = useMemo(() => searchCatalog(cat, term, 15), [cat, term]);
 
   const submit = () => {
     if (term.trim().length < 2) {

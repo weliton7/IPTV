@@ -19,8 +19,9 @@ import { pushBackHandler } from '../ui/backHandlers';
 import { requireParental } from '../ui/parental';
 import { t } from '../i18n';
 
-/** Canais montados por lote. O lote novo soma ao fim; nada acima do foco é removido. */
-const CHANNEL_PAGE = 24;
+/** Canais montados por lote. O lote novo soma ao fim; nada acima do foco é removido.
+ * 12 ≈ uma tela cheia de canais: montar 24 de uma vez custava ~0,4 s na TV. */
+const CHANNEL_PAGE = 12;
 
 function epgChannelId(channel: Channel, data: EpgData | null): string {
   if (data && channel.tvgId && data.channels[channel.tvgId]) return channel.tvgId;

@@ -10,8 +10,9 @@ interface PosterGridProps {
   autofocusFirst?: boolean;
 }
 
-/** Cards montados por lote. O lote novo é sempre somado ao fim da lista. */
-export const GRID_PAGE = 24;
+/** Cards montados por lote. O lote novo é sempre somado ao fim da lista.
+ * 15 ≈ 3-4 linhas: montar 24 de uma vez custava ~0,3 s na TV. */
+export const GRID_PAGE = 15;
 
 /**
  * A grade cresce só para baixo: os cards já montados nunca são desmontados.

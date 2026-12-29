@@ -22,6 +22,7 @@ import {
   saveProgress,
   updatePrefs
 } from '../store';
+import { AvPlayPlayer } from '../player/avplay';
 import {
   createPlayerAdapter,
   Html5Player,
@@ -34,6 +35,7 @@ import { Modal } from '../components/Modal';
 import { timeshiftUrl } from '../data/repository';
 import { requireParental } from '../ui/parental';
 import { t } from '../i18n';
+import { playerDiagnostics } from '../platform';
 
 type PlayerRoute = Extract<Route, { name: 'player' }>;
 
@@ -302,7 +304,19 @@ function PlayerView({ current }: { current: PlayerRoute }) {
       adapter = createPlayerAdapter();
       try {
         await attach(adapter);
-      } catch {
+      } catch (firstError) {
+        const firstMessage = firstError instanceof Error ? firstError.message : '';
+        // O AVPlay é o caminho da TV real: se ele recusar o stream, o <video> do
+        // WebView não toca MPEG-TS (.ts). Mostra o erro do AVPlay direto.
+        if (adapter instanceof AvPlayPlayer) {
+          try {
+            adapter.destroy();
+          } catch {
+            /* ignore */
+          }
+          if (!disposed) setError(firstMessage || t('player.errorTitle'));
+          return;
+        }
         try {
           adapter.destroy();
         } catch {
@@ -312,7 +326,7 @@ function PlayerView({ current }: { current: PlayerRoute }) {
         try {
           await attach(adapter);
         } catch {
-          if (!disposed) setError(t('player.errorTitle'));
+          if (!disposed) setError(firstMessage || t('player.errorTitle'));
           return;
         }
       }
@@ -626,6 +640,7 @@ function PlayerView({ current }: { current: PlayerRoute }) {
           <div>
             <h2>{t('player.errorTitle')}</h2>
             <p>{error}</p>
+            <p class="muted">{playerDiagnostics()}</p>
             <div class="player__buttons" style={{ justifyContent: 'center' }}>
               <Focusable
                 class="player__btn player__btn--accent"

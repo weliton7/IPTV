@@ -19,6 +19,7 @@ export class Html5Player implements PlayerAdapter {
   private subtitleUrl: string | null = null;
   private subtitleTrack: HTMLTrackElement | null = null;
   private qualityPreference: QualityPreference = 'auto';
+  private loadTimer: number | undefined;
 
   /** Preferência global de qualidade (Configurações); vale no HLS com múltiplos níveis. */
   setQualityPreference(value: QualityPreference): void {
@@ -67,38 +68,53 @@ export class Html5Player implements PlayerAdapter {
     video.addEventListener('error', () => {
       this.onError?.('Não foi possível carregar o vídeo. Verifique a conexão ou tente outro canal.');
     });
+    // Sem isto, um stream que nunca carrega (MSE/WebView que não abre o
+    // MediaSource) deixa o player no indicador de carregamento para sempre.
+    const loaded = () => window.clearTimeout(this.loadTimer);
+    video.addEventListener('loadeddata', loaded, { once: true });
+    video.addEventListener('playing', loaded, { once: true });
+    this.loadTimer = window.setTimeout(() => {
+      if (!this.video || this.video.readyState >= 2) return;
+      this.onError?.('O canal não respondeu. Ele pode estar fora do ar.');
+    }, 10000);
 
     const isHls = /\.m3u8(\?|$)/i.test(url);
-    const nativeHls = video.canPlayType('application/vnd.apple.mpegurl') !== '';
-
-    if (isHls && !nativeHls) {
-      const module = await import('hls.js');
-      const Hls = module.default;
-      if (!Hls.isSupported()) {
-        video.src = url;
-      } else {
-        const hls = new Hls({
-          maxBufferLength: 24,
-          maxMaxBufferLength: 40,
-          backBufferLength: 30,
-          capLevelToPlayerSize: true,
-          enableWorker: true
-        });
-        hls.on(Hls.Events.ERROR, (_event, data) => {
-          if (!data.fatal) return;
-          this.onError?.(
-            data.details === 'manifestLoadError'
-              ? 'O canal não respondeu. Ele pode estar fora do ar.'
-              : 'Falha na reprodução do stream. Tentando reconectar…'
-          );
-        });
-        hls.on(Hls.Events.MANIFEST_PARSED, () => this.applyQualityPreference(hls));
-        hls.loadSource(url);
-        hls.attachMedia(video);
-        this.hls = hls;
-        this.applyQualityPreference(hls);
+    // HLS pelo hls.js (MSE) sempre que o WebView suportar: alguns Chromium
+    // (ex.: WebView do emulador Tizen) anunciam HLS nativo em canPlayType(),
+    // mas falham ao carregar com MEDIA_ERR_SRC_NOT_SUPPORTED. O HLS nativo
+    // fica só para aparelhos sem MSE (Safari/iOS antigos).
+    let usedHlsJs = false;
+    if (isHls) {
+      try {
+        const module = await import('hls.js');
+        const Hls = module.default;
+        if (Hls.isSupported()) {
+          const hls = new Hls({
+            maxBufferLength: 24,
+            maxMaxBufferLength: 40,
+            backBufferLength: 30,
+            capLevelToPlayerSize: true
+          });
+          hls.on(Hls.Events.ERROR, (_event, data) => {
+            if (!data.fatal) return;
+            this.onError?.(
+              data.details === 'manifestLoadError'
+                ? 'O canal não respondeu. Ele pode estar fora do ar.'
+                : 'Falha na reprodução do stream. Tentando reconectar…'
+            );
+          });
+          hls.on(Hls.Events.MANIFEST_PARSED, () => this.applyQualityPreference(hls));
+          hls.loadSource(url);
+          hls.attachMedia(video);
+          this.hls = hls;
+          this.applyQualityPreference(hls);
+          usedHlsJs = true;
+        }
+      } catch {
+        /* falha ao carregar o hls.js: tenta o HLS nativo */
       }
-    } else {
+    }
+    if (!usedHlsJs) {
       video.src = url;
     }
 
@@ -237,6 +253,7 @@ export class Html5Player implements PlayerAdapter {
   }
 
   destroy(): void {
+    window.clearTimeout(this.loadTimer);
     this.removeSubtitle();
     const video = this.video;
     this.qualityPreference = 'auto';
