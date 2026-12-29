@@ -25,6 +25,7 @@ interface MediaCardProps {
   wide?: boolean;
   favorite?: boolean;
   autofocus?: boolean;
+  focusKey?: string;
   onClick: () => void;
   onFocus?: () => void;
 }
@@ -36,6 +37,7 @@ export function MediaCard(props: MediaCardProps) {
       onClick={props.onClick}
       onFocus={props.onFocus}
       autofocus={props.autofocus}
+      focusKey={props.focusKey}
       aria-label={props.title}
     >
       {props.badge && (
@@ -72,13 +74,20 @@ interface ChannelCardProps {
   now?: string;
   next?: string;
   autofocus?: boolean;
+  focusKey?: string;
   onClick: () => void;
   onFocus?: () => void;
 }
 
 export function ChannelCard(props: ChannelCardProps) {
   return (
-    <Focusable class="card card--channel" onClick={props.onClick} onFocus={props.onFocus} autofocus={props.autofocus}>
+    <Focusable
+      class="card card--channel"
+      onClick={props.onClick}
+      onFocus={props.onFocus}
+      autofocus={props.autofocus}
+      focusKey={props.focusKey}
+    >
       {props.channel.logo ? (
         <AppImage
           class="card__logo"

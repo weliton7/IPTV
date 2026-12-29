@@ -177,10 +177,10 @@ export function HomeScreen() {
             </div>
             {hero.plot && <p class="hero__plot">{hero.plot}</p>}
             <div class="hero__actions">
-              <Button variant="primary" autofocus onClick={playHero}>
+              <Button variant="primary" autofocus focusKey="hero:watch" onClick={playHero}>
                 ▶ {hero.id.startsWith('movie:') ? t('common.watch') : 'Ver episódios'}
               </Button>
-              <Button variant="ghost" onClick={toggleHeroFavorite}>
+              <Button variant="ghost" focusKey="hero:fav" onClick={toggleHeroFavorite}>
                 {isFavorite(hero.id.startsWith('movie:') ? 'movie' : 'serie', hero.id)
                   ? '★ ' + t('common.favorited')
                   : '☆ ' + t('common.favorite')}
@@ -200,6 +200,7 @@ export function HomeScreen() {
               image={entry.poster}
               meta={entry.subtitle}
               progress={historyProgress(entry)}
+              focusKey={`card:continue:${entry.id}`}
               onClick={() => openEntry(entry)}
             />
           ))}
@@ -209,7 +210,13 @@ export function HomeScreen() {
       {liveNow.length > 0 && (
         <SectionRow title={t('home.liveNow')} more={{ onClick: () => navigate({ name: 'live' }) }}>
           {liveNow.map((channel) => (
-            <ChannelCard key={channel.id} channel={channel} now={channel.group} onClick={() => openChannel(channel)} />
+            <ChannelCard
+              key={channel.id}
+              channel={channel}
+              now={channel.group}
+              focusKey={`card:live:${channel.id}`}
+              onClick={() => openChannel(channel)}
+            />
           ))}
         </SectionRow>
       )}
@@ -223,6 +230,7 @@ export function HomeScreen() {
               image={movie.logo}
               meta={movie.year ? String(movie.year) : movie.group}
               favorite={isFavorite('movie', movie.id)}
+              focusKey={`card:movies:${movie.id}`}
               onClick={() => openItem(movie)}
             />
           ))}
@@ -238,6 +246,7 @@ export function HomeScreen() {
               image={serie.logo}
               meta={serie.seasons.length > 0 ? `${serie.seasons.length} temporada(s)` : serie.group}
               favorite={isFavorite('serie', serie.id)}
+              focusKey={`card:series:${serie.id}`}
               onClick={() => openItem(serie)}
             />
           ))}
@@ -253,6 +262,7 @@ export function HomeScreen() {
               image={item.logo}
               meta={item.year ? String(item.year) : item.group}
               favorite
+              focusKey={`card:fav:${item.id}`}
               onClick={() => openItem(item)}
             />
           ))}
@@ -267,6 +277,7 @@ export function HomeScreen() {
               title={item.name}
               image={item.logo}
               meta={item.year ? String(item.year) : item.group}
+              focusKey={`card:recent:${item.id}`}
               onClick={() => openItem(item)}
             />
           ))}

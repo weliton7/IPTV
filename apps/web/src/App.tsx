@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { back as goBack, navigate, route, routeKey, type Route } from './navigation/router';
 import { focusFirst, setBackHandler } from './navigation/spatial';
+import { resetViews, restoreView } from './navigation/viewState';
 import { pushBackHandler, runBackHandlers } from './ui/backHandlers';
 import { pinRequest, resolvePin } from './ui/parental';
 import {
   activationRequired,
+  activeProfileId,
   catalog,
   catalogError,
   catalogLoading,
@@ -97,9 +99,17 @@ export function App() {
     if (profiles.value.length > 0) void ensureCatalog();
   }, [onboarding, catalog.value, catalogLoading.value, catalogError.value, profiles.value.length]);
 
+  // Troca de perfil/lista zera categoria, foco e rolagem guardados.
+  useEffect(() => {
+    resetViews();
+  }, [activeProfileId.value]);
+
   useEffect(() => {
     const screen = document.getElementById('screen');
     if (!screen) return;
+    // Ao voltar para uma tela (do detalhe/player ou de outra aba), devolve o
+    // foco ao item que estava selecionado; senão usa o foco padrão da tela.
+    if (restoreView(routeKey(current))) return;
     const timer = window.setTimeout(() => {
       if (!screen.contains(document.activeElement)) focusFirst(screen);
     }, 100);

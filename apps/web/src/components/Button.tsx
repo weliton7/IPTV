@@ -6,6 +6,7 @@ interface ButtonProps {
   onClick: () => void;
   variant?: 'default' | 'primary' | 'ghost' | 'danger';
   autofocus?: boolean;
+  focusKey?: string;
   class?: string;
   ariaLabel?: string;
 }
@@ -17,6 +18,7 @@ export function Button(props: ButtonProps) {
       class={`btn ${variant} ${props.class ?? ''}`}
       onClick={props.onClick}
       autofocus={props.autofocus}
+      focusKey={props.focusKey}
       aria-label={props.ariaLabel}
     >
       {props.children}

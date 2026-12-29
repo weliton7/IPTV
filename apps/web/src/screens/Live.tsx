@@ -9,6 +9,7 @@ import {
   type XmltvProgramme
 } from '@leveiptv/core';
 import { navigate } from '../navigation/router';
+import { liveView, savedLimit, saveLimit, setLiveGroup } from '../navigation/viewState';
 import { activeProfile, catalog, catalogError, ensureCatalog, epg, showToast } from '../store';
 import { AppImage } from '../components/AppImage';
 import { Focusable } from '../components/Focusable';
@@ -32,11 +33,13 @@ export function LiveScreen() {
   const cat = catalog.value;
   const error = catalogError.value;
   const data = epg.value;
-  const [group, setGroup] = useState('__all__');
+  // Categoria guardada fora do componente: voltar do player mantém a aba escolhida.
+  const view = liveView.value;
+  const group = view.group === '__all__' || !(cat?.groups.live ?? []).includes(view.group) ? '__all__' : view.group;
+  const setGroup = setLiveGroup;
   const [guide, setGuide] = useState<Channel | null>(null);
   const [guideNow, setGuideNow] = useState(0);
   const [nowAt, setNowAt] = useState(() => Date.now());
-  const [limit, setLimit] = useState(CHANNEL_PAGE);
   const listRef = useRef<HTMLDivElement>(null);
 
   const channels = useMemo(() => {
@@ -44,13 +47,34 @@ export function LiveScreen() {
     return group === '__all__' ? cat.channels : cat.channels.filter((channel) => (channel.group ?? 'Geral') === group);
   }, [cat, group]);
 
+  // Lote de canais guardado por categoria: na volta, reabre o mesmo tanto para o
+  // canal focado continuar montado.
+  const limitKey = `live:${group}`;
+  const pageStart = (): number => Math.min(channels.length, Math.max(CHANNEL_PAGE, savedLimit(limitKey, CHANNEL_PAGE)));
+  const [limit, setLimit] = useState(pageStart);
+
   // Índice do EPG por canal: antes cada canal varria até 30 mil programas a cada render.
   const epgIndex = useMemo(() => (data ? groupProgrammesByChannel(data.programmes) : null), [data]);
 
   useEffect(() => {
-    setLimit(CHANNEL_PAGE);
+    setLimit(Math.min(channels.length, Math.max(CHANNEL_PAGE, savedLimit(limitKey, CHANNEL_PAGE))));
+  }, [limitKey, channels.length]);
+
+  const lastGroupRef = useRef(group);
+  useEffect(() => {
+    // Só zera a rolagem quando a categoria muda; na volta à tela, a rolagem e o
+    // foco do canal anterior são repostos.
+    if (lastGroupRef.current === group) return;
+    lastGroupRef.current = group;
     if (listRef.current) listRef.current.scrollTop = 0;
   }, [group]);
+
+  const growChannels = (): void => {
+    if (limit >= channels.length) return;
+    const next = Math.min(limit + CHANNEL_PAGE, channels.length);
+    saveLimit(limitKey, next);
+    setLimit(next);
+  };
 
   // Mantém o "agora/próximo" do EPG atualizado sem chamar Date.now() no render.
   useEffect(() => {
@@ -130,6 +154,7 @@ export function LiveScreen() {
       <div class="live__groups" aria-label="Categorias de canais">
         <Focusable
           class="group-item"
+          focusKey="group:__all__"
           aria-current={group === '__all__' ? 'true' : 'false'}
           onClick={() => setGroup('__all__')}
           autofocus
@@ -140,6 +165,7 @@ export function LiveScreen() {
           <Focusable
             key={item}
             class="group-item"
+            focusKey={`group:${item}`}
             title={item}
             aria-current={group === item ? 'true' : 'false'}
             onClick={() => setGroup(item)}
@@ -181,11 +207,10 @@ export function LiveScreen() {
                 <Focusable
                   class="channel"
                   data-channel-id={channel.id}
+                  focusKey={`channel:${channel.id}`}
                   aria-label={channel.name}
                   onFocus={() => {
-                    if (index >= limit - 8 && limit < channels.length) {
-                      setLimit((current) => Math.min(current + CHANNEL_PAGE, channels.length));
-                    }
+                    if (index >= limit - 8) growChannels();
                   }}
                   onClick={() => {
                     void requireParental(undefined, channel.group).then((allowed) => {
@@ -225,6 +250,7 @@ export function LiveScreen() {
                 </Focusable>
                 <Focusable
                   class="chip channel__guide"
+                  focusKey={`guide:${channel.id}`}
                   aria-label={`${t('live.guide')}: ${channel.name}`}
                   onClick={() => {
                     setGuideNow(Date.now());
@@ -239,10 +265,7 @@ export function LiveScreen() {
         )}
 
         {channels.length > limit && (
-          <Focusable
-            class="btn btn--ghost"
-            onClick={() => setLimit((current) => Math.min(current + CHANNEL_PAGE, channels.length))}
-          >
+          <Focusable class="btn btn--ghost" focusKey="live:more" onClick={growChannels}>
             {t('live.loadMore')}
           </Focusable>
         )}

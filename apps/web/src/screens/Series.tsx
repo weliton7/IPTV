@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { navigate } from '../navigation/router';
+import { seriesView, setSeriesGroup } from '../navigation/viewState';
 import { catalog, catalogError, ensureCatalog } from '../store';
 import { Focusable } from '../components/Focusable';
 import { PosterGrid } from '../components/PosterGrid';
@@ -11,7 +12,10 @@ import { seriesForGroup } from '../data/sort';
 export function SeriesScreen() {
   const cat = catalog.value;
   const error = catalogError.value;
-  const [group, setGroup] = useState('__all__');
+  // Categoria guardada fora do componente: voltar do detalhe/player mantém a aba.
+  const view = seriesView.value;
+  const group = view.group === '__all__' || !(cat?.groups.series ?? []).includes(view.group) ? '__all__' : view.group;
+  const setGroup = setSeriesGroup;
   const contentRef = useRef<HTMLDivElement>(null);
 
   const items = useMemo(() => {
@@ -19,7 +23,12 @@ export function SeriesScreen() {
     return seriesForGroup(cat.series, group);
   }, [cat, group]);
 
+  const lastGroupRef = useRef(group);
   useEffect(() => {
+    // Só zera a rolagem quando a categoria muda; na volta à tela a rolagem e o
+    // foco do item anterior são repostos.
+    if (lastGroupRef.current === group) return;
+    lastGroupRef.current = group;
     if (contentRef.current) contentRef.current.scrollTop = 0;
   }, [group]);
 
@@ -44,6 +53,7 @@ export function SeriesScreen() {
       <div class="browse__groups" aria-label="Categorias de séries">
         <Focusable
           class="group-item"
+          focusKey="group:__all__"
           aria-current={group === '__all__' ? 'true' : 'false'}
           onClick={() => setGroup('__all__')}
           autofocus
@@ -54,6 +64,7 @@ export function SeriesScreen() {
           <Focusable
             key={item}
             class="group-item"
+            focusKey={`group:${item}`}
             title={item}
             aria-current={group === item ? 'true' : 'false'}
             onClick={() => setGroup(item)}
@@ -74,7 +85,11 @@ export function SeriesScreen() {
         {items.length === 0 ? (
           <EmptyState title={t('common.empty')} hint="Sua lista não possui séries." />
         ) : (
-          <PosterGrid items={items} onSelect={(item) => navigate({ name: 'detail', kind: 'serie', id: item.id })} />
+          <PosterGrid
+            stateKey={`series:${group}`}
+            items={items}
+            onSelect={(item) => navigate({ name: 'detail', kind: 'serie', id: item.id })}
+          />
         )}
       </div>
     </div>

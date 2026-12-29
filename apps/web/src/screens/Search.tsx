@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo } from 'preact/hooks';
 import { searchCatalog, type SearchResult } from '@leveiptv/core';
 import { navigate } from '../navigation/router';
+import { searchView, setSearchTerm } from '../navigation/viewState';
 import { addSearch, catalog, findChannel, findMovie, findSerie, searches, showToast } from '../store';
 import { Focusable } from '../components/Focusable';
 import { MediaCard } from '../components/Card';
@@ -31,7 +32,10 @@ async function open(result: SearchResult): Promise<void> {
 }
 
 export function SearchScreen() {
-  const [term, setTerm] = useState('');
+  // Termo guardado fora do componente: voltar do detalhe/player mantém a busca
+  // e os resultados na tela.
+  const term = searchView.value.term;
+  const setTerm = setSearchTerm;
   const cat = catalog.value;
   // 15 resultados (3 linhas): montar/atualizar 30 cards a cada letra custava
   // ~250 ms na TV; 15 cobre a área visível e mantém a digitação leve.
@@ -107,6 +111,7 @@ export function SearchScreen() {
                 meta={result.subtitle}
                 badge={KIND_LABEL[result.kind]}
                 badgeTone={result.kind === 'channel' ? 'live' : undefined}
+                focusKey={`card:search:${result.kind}:${result.id}`}
                 onClick={() => {
                   addSearch(term);
                   void open(result);

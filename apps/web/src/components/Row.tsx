@@ -6,7 +6,7 @@ import { WINDOW_SIZE } from './window';
 
 interface SectionRowProps {
   title: string;
-  more?: { label?: string; onClick: () => void };
+  more?: { label?: string; onClick: () => void; focusKey?: string };
   children: ComponentChildren;
 }
 
@@ -26,7 +26,11 @@ export function SectionRow(props: SectionRowProps) {
       <div class="section-title">
         <h2>{props.title}</h2>
         {props.more && (
-          <Focusable class="row__more" onClick={props.more.onClick}>
+          <Focusable
+            class="row__more"
+            focusKey={props.more.focusKey ?? `more:${props.title}`}
+            onClick={props.more.onClick}
+          >
             {props.more.label ?? `${t('common.seeAll')} →`}
           </Focusable>
         )}

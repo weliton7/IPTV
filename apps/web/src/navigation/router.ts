@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { captureView } from './viewState';
 
 export type TabName = 'home' | 'movies' | 'series' | 'live' | 'search' | 'settings';
 
@@ -34,12 +35,14 @@ export function routeKey(value: Route): string {
 
 export function navigate(next: Route): void {
   if (routeKey(next) === routeKey(route.value)) return;
+  captureView(routeKey(route.value));
   stack.push(route.value);
   route.value = next;
   resetScroll();
 }
 
 export function replace(next: Route): void {
+  captureView(routeKey(route.value));
   route.value = next;
   resetScroll();
 }
@@ -47,12 +50,14 @@ export function replace(next: Route): void {
 export function back(): boolean {
   const previous = stack.pop();
   if (!previous) return false;
+  captureView(routeKey(route.value));
   route.value = previous;
   resetScroll();
   return true;
 }
 
 export function resetTo(next: Route): void {
+  captureView(routeKey(route.value));
   stack.length = 0;
   route.value = next;
   resetScroll();

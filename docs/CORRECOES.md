@@ -584,3 +584,24 @@ Método: build temporário que enviava o DOM ao PC por `fetch`/imagem (webhook.s
 **Restante / limitações:** a Home fica pronta ~8,6–10,3 s após abrir o app (leitura do catálogo de 44 mil itens do IndexedDB — não mudou); ainda há picos de 200–400 ms quando uma linha nova de capas é decodificada na TV e a troca de categoria na grade leva ~680 ms (monta 15 cards + capas). Nada disso foi conferido visualmente na tela (sem captura).
 
 **Verificação:** `npm run typecheck` 0; ESLint 0 erros nos arquivos alterados; `npx vitest run` OK (core, 42 testes); `npm run package:tizen` OK; build limpo (sem diagnóstico) instalado e aberto na TV; `sdb kill-server` ao final; temporários removidos.
+
+## BLOCO 32 — Voltar do detalhe/player mantém a categoria e o item selecionados (29/12/2026, ~15h40)
+
+**Relato:** na lateral esquerda (categorias de Filmes/Séries/TV ao Vivo) a navegação estava boa, mas ao ir para os conteúdos, abrir um filme/série/canal e voltar, a tela recomeçava em "Todos" (início de tudo) e o foco ia para o primeiro item da lateral — a aba anterior não ficava selecionada.
+
+**Causa:** a categoria selecionada (`group`), a ordenação, o termo da Busca, o lote montado (quantos cards/canais existem no DOM) e a rolagem eram `useState`/estado local das telas. Ao abrir o detalhe ou o player a tela é desmontada; ao voltar, era remontada do zero e o `focusFirst` do app focava o primeiro item com `data-autofocus` ("Todos"). O roteador também não guardava qual item estava focado.
+
+**Correção:**
+- `navigation/viewState.ts` (novo): guarda a categoria/ordenação de Filmes, a categoria de Séries e de TV ao Vivo, o termo da Busca (sinais fora dos componentes) e, por tela, o item focado (`data-focus-key` estável ou, sem ele, a posição entre os focáveis), a rolagem de `#screen`, `.browse__content`, `.browse__groups`, `.live__channels`, `.live__groups` e o lote montado (grade/canais). `resetViews()` limpa tudo quando o perfil/lista muda.
+- `navigation/router.ts`: `navigate`, `replace`, `back` e `resetTo` chamam `captureView` antes de trocar de rota.
+- `App.tsx`: ao trocar de tela, `restoreView` repõe rolagem e devolve o foco ao item anterior; só sem memória usa `focusFirst`. Efeito em `activeProfileId` chama `resetViews`.
+- `components/Focusable.tsx` (+ `Button`, `Card`, `MediaCard`, `ChannelCard`, `Row`): novo `focusKey` → `data-focus-key`. Chaves: `group:<categoria>`, `sort:<modo>`, `card:<id>`, `card:continue|live|movies|series|fav|recent:<id>`, `channel:<id>`, `guide:<id>`, `hero:watch|fav`, `more:<título>`, `live:more`.
+- `screens/Movies.tsx`, `Series.tsx`, `Live.tsx`: categoria/ordenação vêm de `viewState` (validada contra o catálogo; categoria que sumiu volta para "Todos"); a rolagem só zera quando a categoria muda de verdade (ref do grupo anterior), não ao montar; `PosterGrid` e canais guardam o lote por chave (`movies:<grupo>:<ordem>`, `series:<grupo>`, `live:<grupo>`).
+- `screens/Search.tsx`: termo guardado em `searchView` (voltar do detalhe/player mantém a busca e os resultados).
+
+**Medido na TV (build temporário que dirigia o app e enviava JSON por ntfy; removido depois):**
+- Filmes: escolhida a categoria "(L) Apple", foco no card "A Dama de Vermelho" (`card:movie:400621`), rolagem 150 → detalhe → player → Voltar (detalhe) → Voltar: tela Filmes com "(L) Apple" ainda selecionada, mesmo card focado e rolagem 150. Ir ao Início e voltar a Filmes pelo TopBar: mesma categoria e mesmo card.
+- TV ao Vivo: categoria "+18 Adultos", foco no canal "Playboy TV FHD" (`channel:channel:57497`) → player → Voltar: tela TV ao Vivo com "+18 Adultos" selecionada e o mesmo canal focado.
+- Início: foco no card "¡Ay, mi madre!" → detalhe → Voltar: mesmo card focado.
+
+**Verificação:** `npm run typecheck` 0; ESLint 0 erros; `vitest run` 142 testes OK; `.wgt` limpo (sem diagnóstico) gerado, instalado e aberto na TV; `sdb kill-server`; temporários removidos.
