@@ -605,3 +605,13 @@ Método: build temporário que enviava o DOM ao PC por `fetch`/imagem (webhook.s
 - Início: foco no card "¡Ay, mi madre!" → detalhe → Voltar: mesmo card focado.
 
 **Verificação:** `npm run typecheck` 0; ESLint 0 erros; `vitest run` 142 testes OK; `.wgt` limpo (sem diagnóstico) gerado, instalado e aberto na TV; `sdb kill-server`; temporários removidos.
+
+## BLOCO 33 — Pacote assinado com certificado Samsung para a loja (29/12/2026, 16:38)
+
+**Pedido:** gerar o arquivo com certificado Samsung para subir no Samsung Seller Office, sem trabalho manual.
+
+**Gerado:** `npm run package:tizen` (perfil ativo `LeveSamsung`) refez o build web e assinou `dist/LeveIPTV.wgt` (587.833 bytes, SHA-256 `4087737e89d848d57fe2128131bd46e6e01d89e69472c687359e9719dc21eb61`). O pacote tem `author-signature.xml` com o certificado de autor `CN=LeveIPTV`, emitido por `Samsung VD Author CA` (válido até 26/12/2027, SHA-256 `B8:37:83:AA:55:69:33:26:D1:9C:F0:D1:0B:AF:BC:A7:52:5F:DD:3E:E0:F6:32:3D:AB:40:38:2E:A9:52:57:86`), e `signature1.xml` com o distribuidor `CN=TizenSDK`, emitido por `VD DEVELOPER Public CA Class` (DUID `P7CJJ2SSUB3DW`). Conferido por script: os certificados dentro do `.wgt` são idênticos a `author.crt`/`distributor.crt`; `config.xml` com `id="LeveIPTV00.LeveIPTV"` e `version="1.0.0"`.
+
+**Para a loja:** o DUID do distribuidor só limita o sideload na TV; no publish o Seller Office reassina o pacote com o distribuidor oficial (fonte: guia Samsung/OTTEngine consultado em 29/12/2026). O upload é o próprio `dist/LeveIPTV.wgt`. Documentado em `docs/PUBLISHING.md`.
+
+**Pendente / não verificado:** o upload e a revisão no Samsung Seller Office dependem da conta Samsung `welitonsilvabarbosa7@gmail.com` no site (não automatizável aqui); também não foi instalado nesta rodada na TV real.
