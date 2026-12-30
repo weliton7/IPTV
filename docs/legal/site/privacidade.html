@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Política de Privacidade — LeveIPTV</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F5F8FC; color: #16202B; font: 17px/1.6 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 40px 22px 64px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 2rem 0 0.4rem; color: #0B5FA8; }
+  p, li { color: #2A3644; }
+  ul { padding-left: 1.2rem; }
+  .meta { color: #5A6B7D; font-size: 0.92rem; margin: 0 0 1.6rem; }
+  a { color: #0B5FA8; }
+  nav { margin-top: 2.4rem; font-size: 0.95rem; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #D7E0EA; color: #5A6B7D; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Política de Privacidade — LeveIPTV</h1>
+  <p class="meta">Última atualização: 30 de dezembro de 2026</p>
+
+  <p>O LeveIPTV é um aplicativo reprodutor de listas de IPTV para Smart TVs (Samsung Tizen, LG webOS, Android TV e navegador). Esta política explica quais dados o aplicativo trata, para que serve cada um e como exercer os seus direitos.</p>
+
+  <h2>1. Responsável</h2>
+  <p>Weliton Silva Barbosa (LeveIPTV), Brasil. Contato para assuntos de privacidade e suporte: <a href="mailto:welitonsilvabarbosa7@gmail.com">welitonsilvabarbosa7@gmail.com</a>.</p>
+
+  <h2>2. Dados tratados</h2>
+  <ul>
+    <li><strong>Código do aparelho e ativação.</strong> Quando o aplicativo é distribuído com ativação, ele lê o código do aparelho (endereço MAC ou DUID em TVs Samsung, ANDROID_ID no Android TV e um código local <code>TV-XXXXXXXX</code> nas demais plataformas) e o envia ao nosso servidor (Supabase) para verificar se o aparelho está liberado. O servidor guarda o código do aparelho, a situação da ativação e os dados de acesso ao provedor (endereço do servidor, usuário e senha) vinculados à assinatura do cliente.</li>
+    <li><strong>Dados da sua lista.</strong> Endereço da lista M3U, servidor, usuário, senha e EPG ficam no aparelho, ofuscados, e são enviados apenas ao provedor escolhido por você para carregar a lista e o guia de programação. O vídeo é transmitido do provedor direto ao seu aparelho; não passa pelos nossos servidores.</li>
+    <li><strong>Uso no aparelho.</strong> Favoritos, histórico de reprodução, progresso, buscas recentes, preferências e PIN parental (guardado como hash) ficam somente no armazenamento local do aparelho.</li>
+    <li><strong>Login no provedor.</strong> O usuário e a senha digitados no aplicativo são enviados diretamente ao provedor escolhido, sem passar pelos nossos servidores.</li>
+  </ul>
+
+  <h2>3. Dados que não coletamos</h2>
+  <p>Não pedimos nome, e-mail, telefone, contatos, localização precisa nem ID de publicidade. Não acessamos microfone nem câmera. Não usamos anúncios, rastreadores, ferramentas de analytics ou SDKs de redes sociais.</p>
+
+  <h2>4. Compartilhamento</h2>
+  <ul>
+    <li><strong>Supabase</strong> — banco de dados e hospedagem usados para verificar a ativação do aparelho; atua como operador em nosso nome.</li>
+    <li><strong>Provedor de IPTV contratado por você</strong> — recebe o código do aparelho apenas se a ativação automática do provedor estiver configurada, além das credenciais da sua lista.</li>
+    <li><strong>Autoridades</strong> — somente quando houver exigência legal ou ordem judicial.</li>
+  </ul>
+  <p>Não vendemos, alugamos nem compartilhamos dados pessoais para publicidade.</p>
+
+  <h2>5. Segurança e prazo de guarda</h2>
+  <p>O código do aparelho e os dados de ativação ficam guardados enquanto o aparelho estiver cadastrado; ao excluir o cadastro, eles são removidos. As credenciais são ofuscadas no aparelho e a comunicação com o Supabase usa HTTPS. Se o provedor escolhido usar HTTP, o tráfego da lista e do vídeo ocorre sem criptografia na sua rede; o aplicativo avisa sobre isso no login e nas configurações.</p>
+
+  <h2>6. Seus direitos (LGPD, Lei nº 13.709/2018)</h2>
+  <p>Você pode solicitar confirmação do tratamento, acesso, correção, anonimização, bloqueio ou eliminação dos dados, portabilidade, informação sobre compartilhamento e revogação do consentimento. Para exercer esses direitos, envie o código do aparelho ao e-mail de contato; a exclusão do cadastro remove o código e os dados de acesso vinculados em até 15 dias. No próprio aplicativo, você pode remover listas em <strong>Configurações → Minhas listas → Remover</strong> e desinstalar o app para apagar os dados locais.</p>
+
+  <h2>7. Crianças e adolescentes</h2>
+  <p>O aplicativo não é direcionado a menores de 18 anos. O controle parental permite bloquear conteúdos por classificação indicativa e por categoria usando um PIN.</p>
+
+  <h2>8. Conteúdo de terceiros</h2>
+  <p>O LeveIPTV não hospeda, distribui nem vende conteúdo. Canais, filmes e séries são fornecidos pelo provedor contratado por você.</p>
+
+  <h2>9. Alterações desta política</h2>
+  <p>Mudanças serão publicadas nesta página com a data de atualização. Alterações relevantes também podem ser informadas na descrição do aplicativo na loja.</p>
+
+  <h2>10. Contato</h2>
+  <p>Dúvidas ou pedidos: <a href="mailto:welitonsilvabarbosa7@gmail.com">welitonsilvabarbosa7@gmail.com</a>.</p>
+
+  <nav>
+    <a href="./privacy.html">English version</a> · <a href="./privacy-ko.html">한국어</a> · <a href="./termos.html">Termos de Uso</a>
+  </nav>
+  <footer>LeveIPTV — Brasil</footer>
+</main>
+</body>
+</html>

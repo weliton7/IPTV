@@ -1,6 +1,8 @@
 # Termos de Uso — LeveIPTV
 
-Última atualização: 7 de novembro de 2026.
+Última atualização: 30 de dezembro de 2026.
+
+Versão publicada: <https://weliton7.github.io/IPTV/termos.html> (HTML em `docs/legal/site/termos.html`).
 
 Ao usar o LeveIPTV, você concorda com os termos abaixo.
 
@@ -30,7 +32,7 @@ O bloqueio por classificação é uma ferramenta de apoio. O PIN deve ser mantid
 
 ## 7. Privacidade
 
-O tratamento de dados é descrito na [Política de Privacidade](privacidade.md).
+O tratamento de dados é descrito na [Política de Privacidade](https://weliton7.github.io/IPTV/privacidade.html).
 
 ## 8. Alterações
 
@@ -38,4 +40,4 @@ Estes termos podem ser atualizados; a versão vigente será sempre publicada nes
 
 ## 9. Contato
 
-suporte@leveiptv.app
+welitonsilvabarbosa7@gmail.com

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { activationDeviceId, activationError, activationStatus, ensureActivation } from '../store';
+import { activationDeviceId, activationError, activationStatus, ensureActivation, enterDemoMode } from '../store';
 import { Button } from '../components/Button';
+import { Focusable } from '../components/Focusable';
 import { focusFirst } from '../navigation/spatial';
 import { t } from '../i18n';
 
@@ -51,6 +52,14 @@ export function ActivationScreen() {
             <Button variant="primary" onClick={() => void ensureActivation(true)} autofocus>
               {t('activation.retry')}
             </Button>
+            <div class="stack" style={{ marginTop: '0.9rem' }}>
+              <Focusable class="btn btn--ghost" onClick={enterDemoMode}>
+                {t('onboarding.orDemo')}
+              </Focusable>
+              <p class="muted" style={{ fontSize: 'var(--fs-caption)', margin: 0 }}>
+                {t('activation.demoHint')}
+              </p>
+            </div>
           </div>
         )}
       </div>

@@ -172,6 +172,24 @@ export function ensureActivation(force = false): Promise<void> {
   return task;
 }
 
+/**
+ * Abre o catálogo de demonstração mesmo sem ativação (usado na tela de bloqueio
+ * para testar o app em aparelhos/revisores ainda não cadastrados).
+ */
+export function enterDemoMode(): void {
+  const existing = profiles.value.find((profile) => profile.id === 'demo');
+  addProfile({
+    id: 'demo',
+    name: existing?.name ?? 'Demonstração',
+    kind: 'm3u',
+    demo: true,
+    createdAt: existing?.createdAt ?? Date.now()
+  });
+  activationError.value = null;
+  activationStatus.value = 'active';
+  if (!catalog.value) void ensureCatalog();
+}
+
 let storageWarned = false;
 
 function persist(): boolean {

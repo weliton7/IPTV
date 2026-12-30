@@ -27,10 +27,10 @@ Assista TV ao vivo, filmes e séries com a lista M3U ou a conta Xtream Codes que
 O LeveIPTV não fornece, hospeda ou vende conteúdo. Você usa a sua própria lista e é responsável pela assinatura e pela legalidade da fonte cadastrada. Nenhuma lista ou credencial vem embutida no aplicativo.
 
 **Privacidade**
-Seus dados ficam no aparelho. Não usamos anúncios, rastreadores ou SDKs de terceiros. Saiba mais em [política de privacidade](https://SEU_DOMINIO/privacidade).
+O código do aparelho é usado só para ativar a sua TV; a sua lista fica no aparelho. Não usamos anúncios, rastreadores ou SDKs de terceiros. Saiba mais na [política de privacidade](https://weliton7.github.io/IPTV/privacidade.html).
 
 **Suporte**
-suporte@leveiptv.app
+welitonsilvabarbosa7@gmail.com · https://weliton7.github.io/IPTV/
 
 ## Palavras-chave
 

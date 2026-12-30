@@ -41,6 +41,7 @@ jobs:
           mkdir -p site/admin
           cp -R apps/web/dist/. site/
           cp -R apps/admin/. site/admin/
+          cp -R docs/legal/site/. site/
           touch site/.nojekyll
 
       - name: Configurar o painel (se houver secrets do Supabase)
