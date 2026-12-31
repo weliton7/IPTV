@@ -31,7 +31,7 @@ import { accountFor, accountStatus } from '../data/session';
 import { pushBackHandler } from '../ui/backHandlers';
 import { t, localeLabels, type Locale } from '../i18n';
 
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 const RATINGS = [10, 12, 14, 16, 18];
 
 type Dialog =
