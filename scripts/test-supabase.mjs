@@ -109,8 +109,13 @@ const serverUrl = 'http://teste-ativacao.invalid';
 
 let token = null;
 let servidorId = null;
+let listaId = null;
 let clienteMacId = null;
 let clienteCodeId = null;
+let clienteM3uId = null;
+const listaUrl = 'http://teste-ativacao.invalid/get.php?username=u&password=s&type=m3u_plus';
+const listaEpgUrl = 'http://teste-ativacao.invalid/xmltv.php?username=u&password=s';
+const macM3u = `AA:BB:CC:EE:${randomHex.slice(0, 2)}:${randomHex.slice(2, 4)}`;
 
 try {
   console.log('1. Chave anon e RPC de ativação');
@@ -126,7 +131,7 @@ try {
     JSON.stringify(unknown.data)
   );
 
-  for (const table of ['clientes', 'servidores']) {
+  for (const table of ['clientes', 'servidores', 'listas']) {
     const read = await request(`/rest/v1/${table}?select=*&limit=1`);
     check(`anon não lê ${table}`, !read.ok, `HTTP ${read.status}: ${JSON.stringify(read.data)}`);
   }
@@ -220,6 +225,44 @@ try {
         `salvo: ${createdCode?.mac_address}, esperado: ${code}`
       );
 
+      const lista = await request('/rest/v1/listas', {
+        method: 'POST',
+        token,
+        headers: { Prefer: 'return=representation' },
+        body: { nome: `Lista teste ${stamp}`, url: listaUrl, epg_url: listaEpgUrl, ativo: true }
+      });
+      listaId = Array.isArray(lista.data) ? lista.data[0]?.id : null;
+      check(
+        'cadastrar lista M3U',
+        lista.status === 201 && Boolean(listaId),
+        `HTTP ${lista.status}: ${JSON.stringify(lista.data)}`
+      );
+
+      const tvM3u = await request('/rest/v1/clientes', {
+        method: 'POST',
+        token,
+        headers: { Prefer: 'return=representation' },
+        body: {
+          nome: 'TV teste M3U',
+          mac_address: macM3u,
+          tipo: 'm3u',
+          lista_id: listaId,
+          ativo: true
+        }
+      });
+      const createdM3u = Array.isArray(tvM3u.data) ? tvM3u.data[0] : null;
+      clienteM3uId = createdM3u?.id || null;
+      check(
+        'cadastrar TV ligada a uma lista M3U',
+        tvM3u.status === 201 && Boolean(clienteM3uId),
+        `HTTP ${tvM3u.status}: ${JSON.stringify(tvM3u.data)}`
+      );
+      check(
+        'TV M3U não exige usuário, senha nem servidor',
+        createdM3u?.tipo === 'm3u' && createdM3u?.usuario_iptv == null && createdM3u?.servidor_id == null,
+        JSON.stringify(createdM3u)
+      );
+
       const dup = await request('/rest/v1/clientes', {
         method: 'POST',
         token,
@@ -267,6 +310,17 @@ try {
         `HTTP ${deleteInUse.status}: ${JSON.stringify(deleteInUse.data)}`
       );
 
+      const deleteListaInUse = await request(`/rest/v1/listas?id=eq.${encodeURIComponent(listaId)}`, {
+        method: 'DELETE',
+        token,
+        headers: { Prefer: 'return=minimal' }
+      });
+      check(
+        'lista M3U em uso não pode ser excluída (23503)',
+        !deleteListaInUse.ok && deleteListaInUse.data?.code === '23503',
+        `HTTP ${deleteListaInUse.status}: ${JSON.stringify(deleteListaInUse.data)}`
+      );
+
       console.log('4. Ativação pela chave anon (RPC)');
       const byMac = await rpc(mac);
       const row = Array.isArray(byMac.data) ? byMac.data[0] : null;
@@ -274,10 +328,23 @@ try {
         'MAC cadastrado devolve credenciais',
         byMac.status === 200 &&
           byMac.data.length === 1 &&
+          row?.tipo === 'xtream' &&
           row?.usuario_iptv === 'usuario_teste' &&
           row?.senha_iptv === 'senha_teste' &&
           row?.servidor_url === serverUrl,
         `HTTP ${byMac.status}: ${JSON.stringify(byMac.data)}`
+      );
+      const byM3u = await rpc(macM3u);
+      const rowM3u = Array.isArray(byM3u.data) ? byM3u.data[0] : null;
+      check(
+        'TV com lista M3U devolve o link e o EPG',
+        byM3u.status === 200 &&
+          byM3u.data.length === 1 &&
+          rowM3u?.tipo === 'm3u' &&
+          rowM3u?.lista_m3u === listaUrl &&
+          rowM3u?.epg_url === listaEpgUrl &&
+          rowM3u?.servidor_url == null,
+        `HTTP ${byM3u.status}: ${JSON.stringify(byM3u.data)}`
       );
       const byDashes = await rpc(macLowerDashes);
       check(
@@ -342,6 +409,20 @@ try {
         Array.isArray(recheck.data) && recheck.data.length === 1,
         JSON.stringify(recheck.data)
       );
+
+      const offLista = await request(`/rest/v1/listas?id=eq.${encodeURIComponent(listaId)}`, {
+        method: 'PATCH',
+        token,
+        headers: { Prefer: 'return=minimal' },
+        body: { ativo: false }
+      });
+      check('desativar lista M3U', offLista.ok, `HTTP ${offLista.status}`);
+      const blockedLista = await rpc(macM3u);
+      check(
+        'lista M3U inativa bloqueia a TV',
+        Array.isArray(blockedLista.data) && blockedLista.data.length === 0,
+        JSON.stringify(blockedLista.data)
+      );
     }
   }
 } catch (error) {
@@ -350,7 +431,7 @@ try {
 } finally {
   if (token) {
     console.log('6. Limpeza');
-    const ids = [clienteMacId, clienteCodeId].filter(Boolean);
+    const ids = [clienteMacId, clienteCodeId, clienteM3uId].filter(Boolean);
     for (const id of ids) {
       const result = await request(`/rest/v1/clientes?id=eq.${encodeURIComponent(id)}`, {
         method: 'DELETE',
@@ -358,6 +439,16 @@ try {
         headers: { Prefer: 'return=minimal' }
       });
       if (!result.ok) console.log(`  aviso: não foi possível apagar a TV de teste ${id} (HTTP ${result.status})`);
+    }
+    if (listaId) {
+      const result = await request(`/rest/v1/listas?id=eq.${encodeURIComponent(listaId)}`, {
+        method: 'DELETE',
+        token,
+        headers: { Prefer: 'return=minimal' }
+      });
+      if (!result.ok) {
+        console.log(`  aviso: não foi possível apagar a lista de teste ${listaId} (HTTP ${result.status})`);
+      }
     }
     if (servidorId) {
       const result = await request(`/rest/v1/servidores?id=eq.${encodeURIComponent(servidorId)}`, {

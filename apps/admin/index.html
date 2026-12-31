@@ -49,13 +49,14 @@
         <nav class="tabs" role="tablist">
           <button class="tab is-active" data-tab="clientes" type="button" role="tab" aria-selected="true">TVs</button>
           <button class="tab" data-tab="servidores" type="button" role="tab" aria-selected="false">Servidores</button>
+          <button class="tab" data-tab="listas" type="button" role="tab" aria-selected="false">Listas M3U</button>
         </nav>
 
         <p id="status" class="alert" role="status" hidden></p>
 
         <section id="tab-clientes" class="tab-panel">
           <div class="toolbar">
-            <input id="busca" type="search" placeholder="Buscar por nome, MAC ou usuário" />
+            <input id="busca" type="search" placeholder="Buscar por nome, MAC, usuário ou lista" />
             <button id="nova-tv" class="btn btn--primary" type="button">Nova TV</button>
           </div>
           <div class="table-wrap">
@@ -64,8 +65,8 @@
                 <tr>
                   <th>Nome</th>
                   <th>MAC / código</th>
-                  <th>Usuário</th>
-                  <th>Servidor</th>
+                  <th>Conexão</th>
+                  <th>Servidor / lista</th>
                   <th>Status</th>
                   <th>Ações</th>
                 </tr>
@@ -95,6 +96,27 @@
             </table>
           </div>
           <p id="servidores-empty" class="muted" hidden>Nenhum servidor cadastrado.</p>
+        </section>
+
+        <section id="tab-listas" class="tab-panel" hidden>
+          <div class="toolbar">
+            <span class="muted">Links de listas M3U (com EPG opcional) para TVs conectadas por lista.</span>
+            <button id="nova-lista" class="btn btn--primary" type="button">Nova lista M3U</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Link da lista</th>
+                  <th>Status</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="listas-body"></tbody>
+            </table>
+          </div>
+          <p id="listas-empty" class="muted" hidden>Nenhuma lista M3U cadastrada.</p>
         </section>
       </section>
     </main>

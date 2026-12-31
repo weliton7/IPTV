@@ -1,11 +1,20 @@
 import { safeHttpUrl } from '@leveiptv/core';
 import { activationConfig, type ActivationConfig } from '../config/activation';
 
-export interface ActivationCredentials {
+/** Conexão Xtream: usuário, senha e URL base do provedor. */
+export interface ActivationXtreamCredentials {
   usuario: string;
   senha: string;
   servidor: string;
 }
+
+/** Conexão por lista M3U: link completo da lista e EPG opcional. */
+export interface ActivationM3uCredentials {
+  listaM3u: string;
+  epgUrl?: string;
+}
+
+export type ActivationCredentials = ActivationXtreamCredentials | ActivationM3uCredentials;
 
 export type ActivationOutcome =
   | { status: 'active'; credentials: ActivationCredentials }
@@ -13,9 +22,12 @@ export type ActivationOutcome =
   | { status: 'error'; message: string };
 
 interface RpcRow {
+  tipo?: unknown;
   usuario_iptv?: unknown;
   senha_iptv?: unknown;
   servidor_url?: unknown;
+  lista_m3u?: unknown;
+  epg_url?: unknown;
 }
 
 export interface ActivationOptions {
@@ -30,7 +42,7 @@ function fail(message: string): ActivationOutcome {
   return { status: 'error', message };
 }
 
-function credentialsFromRow(row: RpcRow): ActivationCredentials | null {
+function xtreamCredentialsFromRow(row: RpcRow): ActivationXtreamCredentials | null {
   const usuario = typeof row.usuario_iptv === 'string' ? row.usuario_iptv.trim() : '';
   const senha = typeof row.senha_iptv === 'string' ? row.senha_iptv : '';
   const rawServer = typeof row.servidor_url === 'string' ? row.servidor_url.trim().replace(/\/+$/, '') : '';
@@ -39,10 +51,18 @@ function credentialsFromRow(row: RpcRow): ActivationCredentials | null {
   return { usuario, senha, servidor };
 }
 
+function m3uCredentialsFromRow(row: RpcRow): ActivationM3uCredentials | null {
+  const listaM3u = safeHttpUrl(row.lista_m3u);
+  if (!listaM3u) return null;
+  const epgUrl = safeHttpUrl(row.epg_url);
+  return epgUrl ? { listaM3u, epgUrl } : { listaM3u };
+}
+
 /**
  * Chama a RPC `ativar_dispositivo` no Supabase com o MAC/código do aparelho.
  * Separa "aparelho não cadastrado" de falha de rede/servidor: só a lista vazia
  * (HTTP 200) significa que a TV precisa ser liberada pelo suporte.
+ * O cadastro pode ser Xtream (usuário/senha/servidor) ou lista M3U (link).
  */
 export async function checkActivation(deviceId: string, options: ActivationOptions = {}): Promise<ActivationOutcome> {
   const config = options.config === undefined ? activationConfig() : options.config;
@@ -82,7 +102,12 @@ export async function checkActivation(deviceId: string, options: ActivationOptio
       const rows = Array.isArray(data) ? data : data && typeof data === 'object' ? [data as RpcRow] : [];
       const row = rows.find((item): item is RpcRow => Boolean(item) && typeof item === 'object');
       if (!row) return { status: 'not-activated' };
-      const credentials = credentialsFromRow(row);
+      if (row.tipo === 'm3u') {
+        const m3u = m3uCredentialsFromRow(row);
+        if (!m3u) return fail('O cadastro desta TV está incompleto (link da lista M3U). Avise o suporte.');
+        return { status: 'active', credentials: m3u };
+      }
+      const credentials = xtreamCredentialsFromRow(row);
       if (!credentials) {
         return fail('O cadastro desta TV está incompleto (usuário, senha ou servidor). Avise o suporte.');
       }

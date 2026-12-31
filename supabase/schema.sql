@@ -1,14 +1,26 @@
 -- LeveIPTV — ativação de TVs por MAC/código + painel administrativo
 -- Rode este arquivo inteiro no SQL Editor do Supabase (uma vez por projeto).
+-- Pode rodar de novo: tabelas, colunas, políticas e funções são atualizadas sem apagar dados.
 
 create extension if not exists pgcrypto;
 
 -- ---------- Tabelas ----------
 
+-- Provedores Xtream (usuário, senha e URL base).
 create table if not exists public.servidores (
   id uuid primary key default gen_random_uuid(),
   nome text not null,
   url_base text not null,
+  ativo boolean not null default true,
+  criado_em timestamptz not null default now()
+);
+
+-- Listas M3U (link completo da lista, com ou sem EPG).
+create table if not exists public.listas (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  url text not null,
+  epg_url text,
   ativo boolean not null default true,
   criado_em timestamptz not null default now()
 );
@@ -18,15 +30,28 @@ create table if not exists public.clientes (
   nome text not null default '',
   -- MAC da TV (AA:BB:CC:DD:EE:FF), DUID ou código TV-XXXXXXXX
   mac_address text not null unique,
-  usuario_iptv text not null,
-  senha_iptv text not null,
+  -- Conexão da TV: 'xtream' (servidor + usuário + senha) ou 'm3u' (lista M3U)
+  tipo text not null default 'xtream',
+  usuario_iptv text,
+  senha_iptv text,
   servidor_id uuid references public.servidores(id) on delete restrict,
+  lista_id uuid references public.listas(id) on delete restrict,
   ativo boolean not null default true,
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now()
 );
 
+-- Bancos criados com o schema anterior (só Xtream): acrescenta as colunas novas.
+alter table public.clientes add column if not exists tipo text not null default 'xtream';
+alter table public.clientes add column if not exists lista_id uuid references public.listas(id) on delete restrict;
+alter table public.clientes alter column usuario_iptv drop not null;
+alter table public.clientes alter column senha_iptv drop not null;
+
+alter table public.clientes drop constraint if exists clientes_tipo_check;
+alter table public.clientes add constraint clientes_tipo_check check (tipo in ('xtream', 'm3u'));
+
 create index if not exists clientes_servidor_id_idx on public.clientes (servidor_id);
+create index if not exists clientes_lista_id_idx on public.clientes (lista_id);
 
 -- ---------- Normalização do código ----------
 -- Maiúsculas e sem espaços. Um MAC (AA:BB:CC:DD:EE:FF ou AA-BB-CC-DD-EE-FF)
@@ -71,10 +96,15 @@ create trigger clientes_antes_de_gravar
 -- clientes nem senhas direto pela API REST.
 
 alter table public.servidores enable row level security;
+alter table public.listas enable row level security;
 alter table public.clientes enable row level security;
 
 drop policy if exists "servidores_admin" on public.servidores;
 create policy "servidores_admin" on public.servidores
+  for all to authenticated using (true) with check (true);
+
+drop policy if exists "listas_admin" on public.listas;
+create policy "listas_admin" on public.listas
   for all to authenticated using (true) with check (true);
 
 drop policy if exists "clientes_admin" on public.clientes;
@@ -82,31 +112,56 @@ create policy "clientes_admin" on public.clientes
   for all to authenticated using (true) with check (true);
 
 revoke all on public.servidores from anon;
+revoke all on public.listas from anon;
 revoke all on public.clientes from anon;
 grant select, insert, update, delete on public.servidores to authenticated;
+grant select, insert, update, delete on public.listas to authenticated;
 grant select, insert, update, delete on public.clientes to authenticated;
 
 -- ---------- Ativação da TV (chamada pela chave anon) ----------
--- Devolve as credenciais somente da TV cadastrada, ativa e com servidor ativo.
+-- Devolve a conexão somente da TV cadastrada, ativa e com servidor/lista ativo.
+-- tipo = 'xtream' → usuario_iptv, senha_iptv e servidor_url.
+-- tipo = 'm3u'    → lista_m3u e epg_url (opcional).
 
-create or replace function public.ativar_dispositivo(p_mac text)
-returns table (usuario_iptv text, senha_iptv text, servidor_url text)
+drop function if exists public.ativar_dispositivo(text);
+
+create function public.ativar_dispositivo(p_mac text)
+returns table (
+  tipo text,
+  usuario_iptv text,
+  senha_iptv text,
+  servidor_url text,
+  lista_m3u text,
+  epg_url text
+)
 language sql
 security definer
 set search_path = public
 as $$
-  select c.usuario_iptv, c.senha_iptv, s.url_base
+  select
+    c.tipo,
+    c.usuario_iptv,
+    c.senha_iptv,
+    s.url_base,
+    l.url,
+    l.epg_url
   from public.clientes c
-  join public.servidores s on s.id = c.servidor_id
+  left join public.servidores s on s.id = c.servidor_id
+  left join public.listas l on l.id = c.lista_id
   where c.mac_address = public.normalizar_mac(p_mac)
     and c.ativo = true
-    and s.ativo = true
+    and (
+      (c.tipo = 'm3u' and l.ativo = true)
+      or (c.tipo <> 'm3u' and s.ativo = true)
+    )
   limit 1;
 $$;
 
 revoke all on function public.ativar_dispositivo(text) from public;
 grant execute on function public.ativar_dispositivo(text) to anon, authenticated;
 
--- ---------- Exemplo de servidor (descomente e ajuste) ----------
+-- ---------- Exemplo de servidor e lista (descomente e ajuste) ----------
 -- insert into public.servidores (nome, url_base)
 -- values ('DNS 1', 'http://whdhehshe.top');
+-- insert into public.listas (nome, url, epg_url)
+-- values ('Lista principal', 'http://provedor.top/get.php?username=USUARIO&password=SENHA&type=m3u_plus', null);

@@ -120,6 +120,69 @@ describe('store: perfis, favoritos/histórico e PIN parental', () => {
     vi.unstubAllGlobals();
   });
 
+  it('cria o perfil M3U quando o painel liga a TV a uma lista e troca quando a lista muda', async () => {
+    vi.doMock('./config/activation', () => ({
+      activationConfig: () => ({ url: 'https://projeto.supabase.co', anonKey: 'chave-anon' }),
+      activationConfigured: () => true
+    }));
+    const clearCatalogCache = vi.fn();
+    const loadCatalog = vi.fn(async (_profile: unknown, _options?: { force?: boolean }) => ({
+      channels: [],
+      movies: [],
+      series: [],
+      groups: { live: [], movies: [], series: [] },
+      loadedAt: 1
+    }));
+    vi.doMock('./data/repository', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('./data/repository')>();
+      return { ...actual, clearCatalogCache, loadCatalog, loadEpgData: vi.fn(async () => null) };
+    });
+    type RpcMock = { ok: boolean; status: number; json: () => Promise<unknown[]> };
+    const rpcM3u = (url: string, epg?: string): RpcMock => ({
+      ok: true,
+      status: 200,
+      json: async () => [
+        { tipo: 'm3u', usuario_iptv: null, senha_iptv: null, servidor_url: null, lista_m3u: url, epg_url: epg ?? null }
+      ]
+    });
+    const rpcXtream: RpcMock = {
+      ok: true,
+      status: 200,
+      json: async () => [
+        { tipo: 'xtream', usuario_iptv: 'u1', senha_iptv: 's1', servidor_url: 'http://dns1.top', lista_m3u: null, epg_url: null }
+      ]
+    };
+    const fetchMock = vi.fn(async () => rpcM3u('http://lista1.test/get.php?username=u&password=s&type=m3u_plus'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const store = await import('./store');
+    await store.ensureActivation();
+    expect(store.activeProfile.value?.kind).toBe('m3u');
+    expect(store.activeProfile.value?.url).toBe('http://lista1.test/get.php?username=u&password=s&type=m3u_plus');
+    expect(store.activeProfile.value?.server).toBeUndefined();
+    expect(clearCatalogCache).not.toHaveBeenCalled();
+
+    // Painel troca a TV para outra lista: descarta o catálogo e busca de novo.
+    fetchMock.mockResolvedValueOnce(rpcM3u('http://lista2.test/lista.m3u', 'http://lista2.test/epg.xml'));
+    await store.ensureActivation(true);
+    expect(store.activeProfile.value?.url).toBe('http://lista2.test/lista.m3u');
+    expect(store.activeProfile.value?.epgUrl).toBe('http://lista2.test/epg.xml');
+    expect(clearCatalogCache).toHaveBeenCalledWith('ativado');
+    expect(loadCatalog.mock.calls.at(-1)?.[1]).toEqual({ force: true });
+
+    // Painel troca a TV de lista M3U para conta Xtream: o perfil muda de tipo.
+    fetchMock.mockResolvedValueOnce(rpcXtream);
+    await store.ensureActivation(true);
+    expect(store.activeProfile.value?.kind).toBe('xtream');
+    expect(store.activeProfile.value?.server).toBe('http://dns1.top');
+    expect(store.activeProfile.value?.url).toBeUndefined();
+    expect(clearCatalogCache).toHaveBeenCalledTimes(2);
+
+    vi.doUnmock('./data/repository');
+    vi.doUnmock('./config/activation');
+    vi.unstubAllGlobals();
+  });
+
   it('exige PIN correto por classificação depois de definir o PIN', async () => {
     const store = await import('./store');
     store.updatePrefs({ parentalEnabled: true, parentalMaxRating: 14 });

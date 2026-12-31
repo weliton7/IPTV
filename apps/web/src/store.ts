@@ -16,7 +16,7 @@ import {
   warmSearchIndex
 } from '@leveiptv/core';
 import { activationConfig } from './config/activation';
-import { checkActivation } from './data/activation';
+import { checkActivation, type ActivationCredentials } from './data/activation';
 import { migrateLegacyCache } from './data/catalogStore';
 import { resolveDeviceId } from './data/deviceId';
 import { clearCatalogCache, loadCatalog, loadEpgData, loadSeriesEpisodes } from './data/repository';
@@ -107,25 +107,42 @@ export const activationRequired = computed(() => {
 const ACTIVATED_PROFILE_ID = 'ativado';
 let activationInFlight: Promise<void> | null = null;
 
-function grantActivatedProfile(credentials: { usuario: string; senha: string; servidor: string }): void {
+function grantActivatedProfile(credentials: ActivationCredentials): void {
   const existing = profiles.value.find((profile) => profile.id === ACTIVATED_PROFILE_ID);
-  // Painel trocou o servidor (ou as credenciais) desta TV: o catálogo em cache
-  // aponta para o DNS antigo e precisa ser descartado e buscado de novo.
-  const changed =
-    Boolean(existing) &&
-    (existing?.server !== credentials.servidor ||
-      existing?.username !== credentials.usuario ||
-      existing?.password !== credentials.senha);
-  if (changed) clearCatalogCache(ACTIVATED_PROFILE_ID);
-  addProfile({
+  const base = {
     id: ACTIVATED_PROFILE_ID,
     name: existing?.name ?? 'Minha conta',
-    kind: 'xtream',
-    server: credentials.servidor,
-    username: credentials.usuario,
-    password: credentials.senha,
     createdAt: existing?.createdAt ?? Date.now()
-  });
+  };
+  // O painel define a conexão de cada TV: conta Xtream (servidor, usuário e senha)
+  // ou uma lista M3U (link e EPG opcional).
+  const profile: Profile =
+    'listaM3u' in credentials
+      ? {
+          ...base,
+          kind: 'm3u',
+          url: credentials.listaM3u,
+          ...(credentials.epgUrl ? { epgUrl: credentials.epgUrl } : {})
+        }
+      : {
+          ...base,
+          kind: 'xtream',
+          server: credentials.servidor,
+          username: credentials.usuario,
+          password: credentials.senha
+        };
+  // Painel trocou o servidor, a lista ou as credenciais desta TV: o catálogo
+  // em cache aponta para a conexão antiga e precisa ser descartado e buscado de novo.
+  const changed =
+    Boolean(existing) &&
+    (existing?.kind !== profile.kind ||
+      existing?.server !== profile.server ||
+      existing?.username !== profile.username ||
+      existing?.password !== profile.password ||
+      existing?.url !== profile.url ||
+      existing?.epgUrl !== profile.epgUrl);
+  if (changed) clearCatalogCache(ACTIVATED_PROFILE_ID);
+  addProfile(profile);
   if (changed) void ensureCatalog(true);
 }
 

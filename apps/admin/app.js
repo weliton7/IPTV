@@ -9,6 +9,7 @@
     session: null,
     clientes: [],
     servidores: [],
+    listas: [],
     tab: 'clientes',
     dialogSubmit: null
   };
@@ -212,7 +213,7 @@
         (data && (data.message || data.error_description || data.error || data.hint)) ||
         'O Supabase respondeu ' + response.status + '.';
       if (data && data.code === '23505') message = 'Já existe uma TV cadastrada com este MAC/código.';
-      if (data && data.code === '23503') message = 'Este servidor está em uso por uma TV e não pode ser excluído.';
+      if (data && data.code === '23503') message = 'Este item está em uso por uma TV e não pode ser excluído.';
       if (data && data.code === '23502') message = 'Preencha todos os campos obrigatórios.';
       if (response.status === 401) message = 'Sessão expirada. Entre novamente.';
       var error = new Error(message);
@@ -226,13 +227,16 @@
 
   async function loadAll() {
     var results = await Promise.all([
-      api('/rest/v1/clientes?select=*,servidores(nome,url_base)&order=criado_em.desc'),
-      api('/rest/v1/servidores?select=*&order=nome.asc')
+      api('/rest/v1/clientes?select=*,servidores(nome,url_base),listas(nome,url,ativo)&order=criado_em.desc'),
+      api('/rest/v1/servidores?select=*&order=nome.asc'),
+      api('/rest/v1/listas?select=*&order=nome.asc')
     ]);
     state.clientes = Array.isArray(results[0]) ? results[0] : [];
     state.servidores = Array.isArray(results[1]) ? results[1] : [];
+    state.listas = Array.isArray(results[2]) ? results[2] : [];
     renderClientes();
     renderServidores();
+    renderListas();
   }
 
   /* ---------- Mensagens ---------- */
@@ -309,13 +313,24 @@
     return srv || null;
   }
 
+  function listaOf(cliente) {
+    var lista = cliente.listas;
+    if (Array.isArray(lista)) return lista[0] || null;
+    return lista || null;
+  }
+
+  function isM3u(cliente) {
+    return cliente.tipo === 'm3u';
+  }
+
   function renderClientes() {
     var body = $('clientes-body');
     body.textContent = '';
     var term = String($('busca').value || '').trim().toLowerCase();
     var list = state.clientes.filter(function (cliente) {
       if (!term) return true;
-      return [cliente.nome, cliente.mac_address, cliente.usuario_iptv].some(function (value) {
+      var lista = listaOf(cliente);
+      return [cliente.nome, cliente.mac_address, cliente.usuario_iptv, lista ? lista.nome : ''].some(function (value) {
         return String(value || '').toLowerCase().indexOf(term) !== -1;
       });
     });
@@ -328,9 +343,15 @@
       var tr = document.createElement('tr');
       tr.appendChild(td(cliente.nome || 'Sem nome'));
       tr.appendChild(td(cliente.mac_address, 'mono'));
-      tr.appendChild(td(cliente.usuario_iptv));
-      var srv = serverOf(cliente);
-      tr.appendChild(td(srv ? srv.nome + ' · ' + srv.url_base : 'Sem servidor'));
+      var m3u = isM3u(cliente);
+      tr.appendChild(td(m3u ? 'Lista M3U' : 'Xtream · ' + (cliente.usuario_iptv || '—')));
+      if (m3u) {
+        var lista = listaOf(cliente);
+        tr.appendChild(td(lista ? lista.nome + ' · ' + lista.url : 'Sem lista'));
+      } else {
+        var srv = serverOf(cliente);
+        tr.appendChild(td(srv ? srv.nome + ' · ' + srv.url_base : 'Sem servidor'));
+      }
       var statusCell = document.createElement('td');
       statusCell.appendChild(activeBadge(cliente.ativo));
       tr.appendChild(statusCell);
@@ -428,6 +449,59 @@
     });
   }
 
+  function renderListas() {
+    var body = $('listas-body');
+    body.textContent = '';
+    var empty = $('listas-empty');
+    empty.hidden = state.listas.length > 0;
+    state.listas.forEach(function (lista) {
+      var tr = document.createElement('tr');
+      tr.appendChild(td(lista.nome));
+      tr.appendChild(td(lista.url, 'mono'));
+      var statusCell = document.createElement('td');
+      statusCell.appendChild(activeBadge(lista.ativo));
+      tr.appendChild(statusCell);
+
+      var actions = document.createElement('td');
+      actions.className = 'actions';
+      actions.appendChild(
+        button('Editar', 'btn btn--small', function () {
+          openListaDialog(lista);
+        })
+      );
+      actions.appendChild(
+        button(lista.ativo ? 'Desativar' : 'Ativar', 'btn btn--small', function () {
+          void runAction(async function () {
+            await api('/rest/v1/listas?id=eq.' + encodeURIComponent(lista.id), {
+              method: 'PATCH',
+              headers: { Prefer: 'return=minimal' },
+              body: { ativo: !lista.ativo }
+            });
+            await loadAll();
+            showStatus('Lista ' + (lista.ativo ? 'desativada' : 'ativada') + '.', 'ok');
+          });
+        })
+      );
+      actions.appendChild(
+        button('Excluir', 'btn btn--small btn--danger', function () {
+          if (!window.confirm('Excluir a lista "' + lista.nome + '"? Só é possível se nenhuma TV estiver ligada a ela.')) {
+            return;
+          }
+          void runAction(async function () {
+            await api('/rest/v1/listas?id=eq.' + encodeURIComponent(lista.id), {
+              method: 'DELETE',
+              headers: { Prefer: 'return=minimal' }
+            });
+            await loadAll();
+            showStatus('Lista excluída.', 'ok');
+          });
+        })
+      );
+      tr.appendChild(actions);
+      body.appendChild(tr);
+    });
+  }
+
   /* ---------- Diálogos ---------- */
 
   function field(labelText, control, hint) {
@@ -504,7 +578,7 @@
 
   function openClienteDialog(cliente) {
     var editing = Boolean(cliente);
-    cliente = cliente || { nome: '', mac_address: '', usuario_iptv: '', senha_iptv: '', servidor_id: '', ativo: true };
+    cliente = cliente || { nome: '', mac_address: '', tipo: 'xtream', usuario_iptv: '', senha_iptv: '', servidor_id: '', lista_id: '', ativo: true };
     var nodes = [];
     nodes.push(field('Nome (identificação)', textInput('nome', cliente.nome, 'Ex.: TV da sala')));
     nodes.push(
@@ -514,6 +588,24 @@
         'Use o código exibido na tela de ativação da TV.'
       )
     );
+
+    // Tipo de conexão: conta Xtream (servidor + usuário + senha) ou lista M3U.
+    var tipoSelect = document.createElement('select');
+    tipoSelect.name = 'tipo';
+    [
+      ['xtream', 'Conta Xtream (servidor, usuário e senha)'],
+      ['m3u', 'Lista M3U (link da lista)']
+    ].forEach(function (item) {
+      var option = document.createElement('option');
+      option.value = item[0];
+      option.textContent = item[1];
+      if (item[0] === (cliente.tipo || 'xtream')) option.selected = true;
+      tipoSelect.appendChild(option);
+    });
+    nodes.push(field('Tipo de conexão', tipoSelect));
+
+    var xtreamBox = document.createElement('div');
+    var m3uBox = document.createElement('div');
 
     var select = document.createElement('select');
     select.name = 'servidor_id';
@@ -528,36 +620,81 @@
       if (servidor.id === cliente.servidor_id) option.selected = true;
       select.appendChild(option);
     });
-    nodes.push(
+    xtreamBox.appendChild(
       field(
         'Servidor do provedor',
         select,
         state.servidores.length === 0 ? 'Cadastre um servidor na aba Servidores primeiro.' : ''
       )
     );
+    xtreamBox.appendChild(field('Usuário IPTV', textInput('usuario', cliente.usuario_iptv, 'Usuário criado no painel do provedor')));
+    xtreamBox.appendChild(field('Senha IPTV', textInput('senha', cliente.senha_iptv, 'Senha criada no painel do provedor')));
 
-    nodes.push(field('Usuário IPTV', textInput('usuario', cliente.usuario_iptv, 'Usuário criado no painel do provedor')));
-    nodes.push(field('Senha IPTV', textInput('senha', cliente.senha_iptv, 'Senha criada no painel do provedor')));
+    var listaSelect = document.createElement('select');
+    listaSelect.name = 'lista_id';
+    var emptyLista = document.createElement('option');
+    emptyLista.value = '';
+    emptyLista.textContent = 'Selecione…';
+    listaSelect.appendChild(emptyLista);
+    state.listas.forEach(function (lista) {
+      var option = document.createElement('option');
+      option.value = lista.id;
+      option.textContent = lista.nome + (lista.ativo ? '' : ' (inativa)');
+      if (lista.id === cliente.lista_id) option.selected = true;
+      listaSelect.appendChild(option);
+    });
+    m3uBox.appendChild(
+      field(
+        'Lista M3U',
+        listaSelect,
+        state.listas.length === 0
+          ? 'Cadastre a lista na aba Listas M3U primeiro.'
+          : 'A TV abre o app com o link desta lista.'
+      )
+    );
+
+    function syncTipo() {
+      var m3u = tipoSelect.value === 'm3u';
+      xtreamBox.hidden = m3u;
+      m3uBox.hidden = !m3u;
+    }
+    tipoSelect.addEventListener('change', syncTipo);
+    syncTipo();
+
+    nodes.push(xtreamBox);
+    nodes.push(m3uBox);
     nodes.push(checkbox('ativo', 'TV liberada para abrir o app', cliente.ativo));
 
     openDialog(editing ? 'Editar TV' : 'Nova TV', nodes, 'Salvar', async function () {
       var mac = normalizeMac(formValue('mac'));
-      var usuario = String(formValue('usuario')).trim();
-      var senha = String(formValue('senha'));
-      var servidorId = String(formValue('servidor_id'));
+      var tipo = String(formValue('tipo')) === 'm3u' ? 'm3u' : 'xtream';
       if (!mac) throw new Error('Informe o MAC ou o código do aparelho.');
       if (!/^[A-Z0-9:.-]{4,64}$/.test(mac)) throw new Error('Código inválido. Copie o código exibido na TV.');
-      if (!servidorId) throw new Error('Escolha o servidor do provedor.');
-      if (!usuario) throw new Error('Informe o usuário IPTV.');
-      if (!senha) throw new Error('Informe a senha IPTV.');
       var payload = {
         nome: String(formValue('nome')).trim(),
         mac_address: mac,
-        servidor_id: servidorId,
-        usuario_iptv: usuario,
-        senha_iptv: senha,
+        tipo: tipo,
         ativo: Boolean(formValue('ativo'))
       };
+      if (tipo === 'm3u') {
+        var listaId = String(formValue('lista_id'));
+        if (!listaId) throw new Error('Escolha a lista M3U.');
+        payload.lista_id = listaId;
+        payload.servidor_id = null;
+        payload.usuario_iptv = null;
+        payload.senha_iptv = null;
+      } else {
+        var usuario = String(formValue('usuario')).trim();
+        var senha = String(formValue('senha'));
+        var servidorId = String(formValue('servidor_id'));
+        if (!servidorId) throw new Error('Escolha o servidor do provedor.');
+        if (!usuario) throw new Error('Informe o usuário IPTV.');
+        if (!senha) throw new Error('Informe a senha IPTV.');
+        payload.servidor_id = servidorId;
+        payload.usuario_iptv = usuario;
+        payload.senha_iptv = senha;
+        payload.lista_id = null;
+      }
       if (editing) {
         await api('/rest/v1/clientes?id=eq.' + encodeURIComponent(cliente.id), {
           method: 'PATCH',
@@ -573,6 +710,53 @@
       }
       await loadAll();
       showStatus(editing ? 'TV atualizada.' : 'TV cadastrada.', 'ok');
+    });
+  }
+
+  function openListaDialog(lista) {
+    var editing = Boolean(lista);
+    lista = lista || { nome: '', url: '', epg_url: '', ativo: true };
+    var nodes = [];
+    nodes.push(field('Nome', textInput('nome', lista.nome, 'Ex.: Lista principal')));
+    nodes.push(
+      field(
+        'Link da lista M3U',
+        textInput('url', lista.url, 'http://provedor.top/get.php?username=...&password=...&type=m3u_plus'),
+        'URL completa da lista fornecida pelo provedor. Use http:// ou https://.'
+      )
+    );
+    nodes.push(
+      field(
+        'Link do EPG (opcional)',
+        textInput('epg_url', lista.epg_url, 'http://provedor.top/xmltv.php?username=...&password=...'),
+        'Guia de programação XMLTV. Deixe em branco se não usar.'
+      )
+    );
+    nodes.push(checkbox('ativo', 'Lista disponível para TV', lista.ativo));
+
+    openDialog(editing ? 'Editar lista M3U' : 'Nova lista M3U', nodes, 'Salvar', async function () {
+      var nome = String(formValue('nome')).trim();
+      var url = String(formValue('url')).trim();
+      var epg = String(formValue('epg_url')).trim();
+      if (!nome) throw new Error('Informe o nome da lista.');
+      if (!isHttpUrl(url)) throw new Error('Informe o link da lista M3U, ex.: http://provedor.top/get.php?...');
+      if (epg && !isHttpUrl(epg)) throw new Error('O link do EPG deve começar com http:// ou https://.');
+      var payload = { nome: nome, url: url, epg_url: epg || null, ativo: Boolean(formValue('ativo')) };
+      if (editing) {
+        await api('/rest/v1/listas?id=eq.' + encodeURIComponent(lista.id), {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: payload
+        });
+      } else {
+        await api('/rest/v1/listas', {
+          method: 'POST',
+          headers: { Prefer: 'return=minimal' },
+          body: payload
+        });
+      }
+      await loadAll();
+      showStatus(editing ? 'Lista atualizada.' : 'Lista cadastrada.', 'ok');
     });
   }
 
@@ -649,6 +833,7 @@
     });
     $('tab-clientes').hidden = name !== 'clientes';
     $('tab-servidores').hidden = name !== 'servidores';
+    $('tab-listas').hidden = name !== 'listas';
   }
 
   function bindEvents() {
@@ -686,6 +871,7 @@
       saveSession();
       state.clientes = [];
       state.servidores = [];
+      state.listas = [];
       showLogin();
     });
 
@@ -702,6 +888,9 @@
     });
     $('novo-servidor').addEventListener('click', function () {
       openServidorDialog(null);
+    });
+    $('nova-lista').addEventListener('click', function () {
+      openListaDialog(null);
     });
 
     $('dialog-cancel').addEventListener('click', closeDialog);
