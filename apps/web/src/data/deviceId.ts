@@ -3,6 +3,9 @@ interface TvScope {
     network?: { getMac?: () => string };
     productinfo?: { getDuid?: () => string };
   };
+  tizen?: {
+    network?: { wifi?: { getMacAddress?: () => string } };
+  };
   /** Ponte nativa do casco Android TV (MainActivity.NativeBridge). */
   LeveIPTVNative?: { deviceId?: () => string };
 }
@@ -13,14 +16,20 @@ export interface StorageLike {
 }
 
 const STORAGE_KEY = 'leveiptv.deviceId';
-const MAC_PATTERN = /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/;
 
-/** MAC em maiúsculas e com dois-pontos; null quando o valor não é um MAC válido. */
+/**
+ * MAC em maiúsculas e com dois-pontos; null quando o valor não é um MAC válido.
+ * Aceita dois-pontos, hífen, espaço ou os 12 dígitos seguidos (algumas TVs
+ * devolvem o MAC sem separador em webapis.network.getMac()).
+ */
 export function normalizeMac(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const mac = value.trim().replace(/-/g, ':').toUpperCase();
-  if (!MAC_PATTERN.test(mac) || mac === '00:00:00:00:00:00') return null;
-  return mac;
+  const hex = value
+    .trim()
+    .toUpperCase()
+    .replace(/[:-\s]/g, '');
+  if (!/^[0-9A-F]{12}$/.test(hex) || hex === '000000000000') return null;
+  return hex.replace(/(..)(?=.)/g, '$1:');
 }
 
 function tvScope(): TvScope {
@@ -41,6 +50,15 @@ export function readTvMac(scope: TvScope = tvScope()): string | null {
     return normalizeMac(scope.webapis?.network?.getMac?.());
   } catch {
     /* sem privilégio, sem rede ou emulador sem plugin */
+    return null;
+  }
+}
+
+/** MAC pela API de rede do Tizen (Wi-Fi), usada quando webapis.network falha. */
+export function readTizenWifiMac(scope: TvScope = tvScope()): string | null {
+  try {
+    return normalizeMac(scope.tizen?.network?.wifi?.getMacAddress?.());
+  } catch {
     return null;
   }
 }
@@ -87,7 +105,13 @@ export function fallbackDeviceId(storage: StorageLike | null = defaultStorage())
   return generated;
 }
 
-/** Ordem: MAC da TV → DUID → ID nativo Android TV → ID aleatório salvo no aparelho. */
+/** Ordem: MAC da TV (webapis/Tizen) → DUID → ID nativo Android TV → ID aleatório salvo no aparelho. */
 export function resolveDeviceId(scope: TvScope = tvScope(), storage: StorageLike | null = defaultStorage()): string {
-  return readTvMac(scope) ?? readTvDuid(scope) ?? readNativeDeviceId(scope) ?? fallbackDeviceId(storage);
+  return (
+    readTvMac(scope) ??
+    readTizenWifiMac(scope) ??
+    readTvDuid(scope) ??
+    readNativeDeviceId(scope) ??
+    fallbackDeviceId(storage)
+  );
 }

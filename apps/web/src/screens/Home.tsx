@@ -1,5 +1,13 @@
-import { useMemo } from 'preact/hooks';
-import { formatDuration, type Channel, type EpgData, type HistoryEntry, type Movie, type Serie } from '@leveiptv/core';
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import {
+  formatDuration,
+  seasonLabel,
+  type Channel,
+  type EpgData,
+  type HistoryEntry,
+  type Movie,
+  type Serie
+} from '@leveiptv/core';
 import { navigate } from '../navigation/router';
 import {
   catalog,
@@ -71,6 +79,24 @@ export function HomeScreen() {
     if (!cat) return null;
     return cat.movies.find((movie) => movie.plot) ?? cat.movies[0] ?? cat.series[0] ?? null;
   }, [cat]);
+
+  // O herói prefere imagem larga; quando só há pôster em pé, o fundo fica
+  // desfocado em vez de esticado (o texto da capa aparecia cortado atrás).
+  const heroLogo = hero?.logo;
+  const [heroPoster, setHeroPoster] = useState(false);
+  useEffect(() => {
+    setHeroPoster(false);
+    if (!heroLogo) return;
+    let alive = true;
+    const probe = new Image();
+    probe.onload = () => {
+      if (alive && probe.naturalWidth > 0 && probe.naturalHeight > probe.naturalWidth * 1.15) setHeroPoster(true);
+    };
+    probe.src = heroLogo;
+    return () => {
+      alive = false;
+    };
+  }, [heroLogo]);
 
   const liveNow = useMemo(() => {
     if (!cat) return [] as Channel[];
@@ -164,7 +190,7 @@ export function HomeScreen() {
       )}
       {hero && (
         <section class="hero">
-          {hero.logo && <AppImage class="hero__art" src={hero.logo} />}
+          {hero.logo && <AppImage class={heroPoster ? 'hero__art hero__art--poster' : 'hero__art'} src={hero.logo} />}
           <div class="hero__shade" aria-hidden="true" />
           <div class="hero__content">
             <span class="hero__eyebrow">● Destaque LeveIPTV</span>
@@ -244,7 +270,7 @@ export function HomeScreen() {
               key={serie.id}
               title={serie.name}
               image={serie.logo}
-              meta={serie.seasons.length > 0 ? `${serie.seasons.length} temporada(s)` : serie.group}
+              meta={serie.seasons.length > 0 ? seasonLabel(serie.seasons.length) : serie.group}
               favorite={isFavorite('serie', serie.id)}
               focusKey={`card:series:${serie.id}`}
               onClick={() => openItem(serie)}

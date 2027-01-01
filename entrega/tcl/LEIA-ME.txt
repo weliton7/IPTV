@@ -1,0 +1,21 @@
+LeveIPTV — TCL (Android TV / Google TV)
+Pacote: LeveIPTV-tcl.apk (release assinado, pacote br.com.leveiptv.tcl, versão 1.0.0)
+
+Instalar:
+1. Ative as opções de desenvolvedor e a depuração USB/rede na TV.
+2. adb connect <IP-da-TV>:5555
+3. adb install -r LeveIPTV-tcl.apk
+4. Abra o app LeveIPTV na TV.
+
+Ativação pelo painel:
+- O app consulta o painel na abertura e mostra o código ATV-XXXXXXXXXXXX.
+- Cadastre o código no painel (aba TVs) e toque em "Atualizar / Tentar novamente".
+
+Testado:
+- Ativação ao vivo no emulador Android TV com este APK de release (projeto Supabase real):
+  código ATV-C7358F292C80774E -> tela "Dispositivo não ativado"; após cadastrar no painel,
+  o app abriu a Home e usou as credenciais vindas do painel (BLOCOS 43 e 46).
+- Reprodução validada no emulador com APK debug (BLOCO 40).
+- Capturas: evidencia-emulador-bloqueado.png e evidencia-emulador-ativado.png.
+Pendente: testar em TV TCL física.
+Fonte: apps/tcl (mesmo casco Android de apps/androidtv + build web).

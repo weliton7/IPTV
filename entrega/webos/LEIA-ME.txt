@@ -1,0 +1,19 @@
+LeveIPTV — LG webOS
+Pacote: LeveIPTV-webos.ipk (app id br.com.leveiptv.app, versão 1.0.0)
+
+Instalar na TV (modo desenvolvedor):
+1. Ative o modo desenvolvedor na TV (app Developer Mode) e instale o webOS TV CLI na máquina.
+2. ares-setup-device (informe IP e porta 9922 da TV, chave SSH do modo desenvolvedor).
+3. ares-install --device <nome> LeveIPTV-webos.ipk
+4. ares-launch --device <nome> br.com.leveiptv.app
+
+Ativação pelo painel:
+- Na abertura, o app consulta o painel e mostra o código do aparelho (TV-XXXXXXXX nesta
+  plataforma, pois o webOS não informa MAC pelo app).
+- Cadastre o código no painel (aba TVs) e toque em "Atualizar / Tentar novamente".
+- Sem internet, a tela mostra o erro e o botão de tentar de novo.
+
+Testado: conectividade com o painel (código não cadastrado -> tela de bloqueio; cadastrado ->
+Home) e reprodução no player web (BLOCOS 38 e 46 de docs/CORRECOES.md).
+Pendente: testar em TV LG física.
+Fonte: apps/webos, apps/web (o app usa o mesmo build web).

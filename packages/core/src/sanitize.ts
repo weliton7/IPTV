@@ -14,10 +14,12 @@ export function cleanText(value: unknown, maxLength = 500): string {
  * fica, porque faz parte do nome original do título.
  */
 const TITLE_TAG = /^\s*(?:[([]\s*(?:L|D|LEG|DUB|SUB)\s*[)\]]\s*)+/i;
+/** Ano entre parênteses no fim do nome; o ano já aparece separado na ficha. */
+const TITLE_YEAR = /\s*[([]\s*(?:19|20)\d{2}\s*[)\]]\s*$/;
 
 export function cleanTitle(value: unknown, maxLength = 500): string {
   const text = cleanText(value, maxLength);
-  const cleaned = text.replace(TITLE_TAG, '').trim();
+  const cleaned = text.replace(TITLE_TAG, '').replace(TITLE_YEAR, '').trim();
   return cleaned || text;
 }
 

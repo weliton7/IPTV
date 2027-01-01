@@ -165,3 +165,47 @@ grant execute on function public.ativar_dispositivo(text) to anon, authenticated
 -- values ('DNS 1', 'http://whdhehshe.top');
 -- insert into public.listas (nome, url, epg_url)
 -- values ('Lista principal', 'http://provedor.top/get.php?username=USUARIO&password=SENHA&type=m3u_plus', null);
+
+-- ---------- Projetos e estado de conectividade ----------
+-- Um registro por aplicativo do LeveIPTV, com o estado verificado da conexão
+-- com o painel de gerenciamento (Supabase). O painel e os scripts gravam aqui
+-- com a conta de administrador.
+
+create table if not exists public.projetos (
+  id uuid primary key default gen_random_uuid(),
+  -- chave curta do app: webos, firetv, tcl, vidaa, roku, web, painel-admin...
+  chave text not null unique,
+  nome text not null,
+  plataforma text not null default '',
+  pacote text not null default '',
+  -- true = conexão com o painel verificada (ao vivo ou no pacote); false = não verificada
+  conectado_painel boolean not null default false,
+  -- verificado | implementado_nao_testado | fora_do_escopo
+  estado text not null default 'pendente',
+  observacao text not null default '',
+  atualizado_em timestamptz not null default now()
+);
+
+create or replace function public.projetos_antes_de_gravar()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.atualizado_em := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists projetos_antes_de_gravar on public.projetos;
+create trigger projetos_antes_de_gravar
+  before insert or update on public.projetos
+  for each row execute function public.projetos_antes_de_gravar();
+
+alter table public.projetos enable row level security;
+
+drop policy if exists "projetos_admin" on public.projetos;
+create policy "projetos_admin" on public.projetos
+  for all to authenticated using (true) with check (true);
+
+revoke all on public.projetos from anon;
+grant select, insert, update, delete on public.projetos to authenticated;

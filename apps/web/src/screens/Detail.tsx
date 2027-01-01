@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
-import { formatDuration, formatPlaybackTime, initials, nextEpisodeToWatch, progressRatio } from '@leveiptv/core';
+import {
+  formatDuration,
+  formatPlaybackTime,
+  initials,
+  isFinished,
+  nextEpisodeToWatch,
+  progressRatio,
+  resumePosition,
+  seasonLabel
+} from '@leveiptv/core';
 import { useMemo } from 'preact/hooks';
 import { back, navigate, route } from '../navigation/router';
 import {
@@ -71,6 +80,10 @@ export function DetailScreen() {
 
   if (movie) {
     const entry = historyEntry('movie', movie.id);
+    // Título já concluído (>= 95%) começa do início: não pode continuar
+    // dizendo "Continuar" / "Você parou em 1:00 de 1:00".
+    const resumeAt = resumePosition(entry);
+    const unfinished = Boolean(entry) && !isFinished(entry?.position, entry?.duration);
     const favorite = isFavorite('movie', movie.id);
     return (
       <section class="detail">
@@ -96,7 +109,7 @@ export function DetailScreen() {
             {movie.rating && <span>{movie.rating} anos</span>}
             {movie.group && <span>{movie.group}</span>}
           </div>
-          {entry && entry.position > 0 && (
+          {unfinished && entry && entry.position > 0 && (
             <p class="muted" style={{ marginTop: '-0.4rem' }}>
               Você parou em {formatPlaybackTime(entry.position)}
               {entry.duration ? ` de ${formatPlaybackTime(entry.duration)}` : ''}.
@@ -105,7 +118,7 @@ export function DetailScreen() {
           <p class="detail__plot">{movie.plot || t('detail.plotEmpty')}</p>
           <div class="detail__actions">
             <Button variant="primary" autofocus onClick={() => void playMovie()}>
-              ▶ {entry && entry.position > 0 ? t('common.continue') : t('common.watch')}
+              ▶ {resumeAt > 0 ? t('common.continue') : t('common.watch')}
             </Button>
             <Button
               variant="ghost"
@@ -121,7 +134,7 @@ export function DetailScreen() {
             </Button>
           </div>
           <h2 style={{ fontSize: 'var(--fs-card)', marginTop: '1.6rem' }}>{t('detail.more')}</h2>
-          <div class="detail__meta" style={{ flexDirection: 'column', gap: '0.3rem' }}>
+          <div class="detail__meta" style={{ flexDirection: 'column' }}>
             <span>Categoria: {movie.group ?? '—'}</span>
             <span>Classificação: {movie.rating ?? 'Não informada'}</span>
             <span>Duração: {movie.duration ? formatDuration(movie.duration) : 'Não informada'}</span>
@@ -170,7 +183,7 @@ export function DetailScreen() {
           {serie.year && <span>{serie.year}</span>}
           {serie.rating && <span>{serie.rating} anos</span>}
           {serie.group && <span>{serie.group}</span>}
-          {seasons.length > 0 && <span>{seasons.length} temporada(s)</span>}
+          {seasons.length > 0 && <span>{seasonLabel(seasons.length)}</span>}
         </div>
         <p class="detail__plot">{serie.plot || t('detail.plotEmpty')}</p>
 

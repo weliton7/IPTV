@@ -1,7 +1,4 @@
-// Preencha para não pedir os dados do Supabase a cada login.
-// A chave "anon public" é pública; a proteção real está nas regras (RLS) do banco.
-// Se deixar vazio, informe a URL e a chave na própria tela de entrada do painel.
 window.LEVEIPTV_ADMIN = {
-  url: '',
-  anonKey: ''
+  "url": "https://xwrledebxjidcncybqwh.supabase.co",
+  "anonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh3cmxlZGVieGppZGNuY3licXdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNTkwNDAsImV4cCI6MjExMzkzNTA0MH0.19H2uRC4XWoGK_sNdZNPqwYg43bm2BYN2oiy4VDgAGM"
 };

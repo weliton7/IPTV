@@ -4,7 +4,10 @@ import {
   catalogFromXtream,
   clearServerResolutionCache,
   fetchListText,
+  fetchM3uEntries,
   firstSuccessWithHeadStart,
+  loadCatalog,
+  MAX_M3U_ENTRIES,
   resolutionKey,
   resolveXtream,
   validateProfile,
@@ -142,6 +145,29 @@ describe('lista M3U/EPG vazia devolvida pelo provedor', () => {
     expect(result.text).toBe('');
     expect(result.attempts).toBe(3);
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('fetchM3uEntries repete com anti-cache quando o provedor responde vazio', async () => {
+    const urls: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      return new URL(url).searchParams.has('_')
+        ? new Response('#EXTM3U\n#EXTINF:-1,Canal\nhttp://stream/1.m3u8\n', { status: 200 })
+        : new Response('', { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await fetchM3uEntries('http://provedor.test/lista.m3u', {
+      maxBytes: 4096,
+      maxEntries: 100,
+      timeoutMs: 1000
+    });
+
+    expect(result.entries).toHaveLength(1);
+    expect(result.attempts).toBe(2);
+    expect(urls[0]).not.toContain('_=');
+    expect(urls[1]).toContain('_=');
   });
 
   it('withCacheBuster preserva a URL na 1ª tentativa e mantém os parâmetros', () => {
@@ -304,5 +330,83 @@ describe('catálogo Xtream', () => {
     expect(catalog.channels.map((item) => item.name)).toEqual(['Canal A']);
     expect(catalog.movies.map((item) => item.name)).toEqual(['(4K) Duna']);
     expect(catalog.series.map((item) => item.name)).toEqual(['Série X']);
+  });
+});
+
+describe('lista M3U grande (TV Tizen)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('classifica .mp4/.mkv como filme e .ts como canal ao vivo', async () => {
+    const list = [
+      '#EXTM3U',
+      '#EXTINF:-1 group-title="Área do Cliente",DICAS DA SEMANA',
+      'http://provedor.test/u/p/1.ts',
+      '#EXTINF:-1 group-title="Exclusivo",Filme Exclusivo (2026)',
+      'http://provedor.test/u/p/2.mp4',
+      '#EXTINF:-1 group-title="Exclusivo",Outro Filme (2025)',
+      'http://provedor.test/u/p/3.mkv'
+    ].join('\n');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(list, { status: 200 }))
+    );
+
+    const catalog = await loadCatalog(
+      { id: 'm3u-class', name: 'Lista', kind: 'm3u', url: 'http://provedor.test/lista.m3u', createdAt: 0 },
+      { force: true }
+    );
+
+    expect(catalog.channels.map((item) => item.name)).toEqual(['DICAS DA SEMANA']);
+    // O ano do título sai do nome (ele já aparece na ficha e na meta do card).
+    expect(catalog.movies.map((item) => item.name)).toEqual(['Filme Exclusivo', 'Outro Filme']);
+    expect(catalog.movies.map((item) => item.year)).toEqual([2026, 2025]);
+    expect(catalog.truncated).toBeUndefined();
+  });
+
+  it('mantém na TV ao Vivo o canal (.m3u8/.ts) de grupo de filmes ou séries', async () => {
+    const list = [
+      '#EXTM3U',
+      '#EXTINF:-1 group-title="Filmes",Cinema em Casa',
+      'http://provedor.test/live/cinema.m3u8',
+      '#EXTINF:-1 group-title="Séries",Canal Séries 24h',
+      'http://provedor.test/live/series.ts',
+      '#EXTINF:-1 group-title="Filmes",Ação Total',
+      'http://provedor.test/live/acao.m3u8',
+      '#EXTINF:-1 group-title="Filmes",Duna (2021)',
+      'http://provedor.test/vod/duna.m3u8'
+    ].join('\n');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(list, { status: 200 }))
+    );
+
+    const catalog = await loadCatalog(
+      { id: 'm3u-canais-filmes', name: 'Lista', kind: 'm3u', url: 'http://provedor.test/lista.m3u', createdAt: 0 },
+      { force: true }
+    );
+
+    expect(catalog.channels.map((item) => item.name)).toEqual(['Cinema em Casa', 'Canal Séries 24h', 'Ação Total']);
+    // VOD em HLS no grupo Filmes continua filme quando o nome traz o ano.
+    expect(catalog.movies.map((item) => item.name)).toEqual(['Duna']);
+    expect(catalog.series).toEqual([]);
+  });
+
+  it('para no teto de entradas e marca o catálogo como parcial', async () => {
+    const lines = ['#EXTM3U'];
+    for (let i = 0; i < MAX_M3U_ENTRIES + 50; i += 1) {
+      lines.push(`#EXTINF:-1 group-title="Canais",Canal ${i}`, `http://provedor.test/u/p/${i}.ts`);
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(lines.join('\n'), { status: 200 }))
+    );
+
+    const catalog = await loadCatalog(
+      { id: 'm3u-limite', name: 'Lista', kind: 'm3u', url: 'http://provedor.test/lista.m3u', createdAt: 0 },
+      { force: true }
+    );
+
+    expect(catalog.truncated).toBe(true);
+    expect(catalog.channels.length).toBe(MAX_M3U_ENTRIES);
   });
 });

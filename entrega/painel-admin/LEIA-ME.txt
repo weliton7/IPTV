@@ -1,0 +1,15 @@
+Painel de gerenciamento de usuários (LeveIPTV)
+Arquivos: index.html, app.js, config.js, styles.css
+
+Abrir:
+- No projeto: npm run admin  ->  http://127.0.0.1:5174
+- Ou hospede esta pasta em qualquer site estático (HTTPS recomendado).
+- config.js já traz a URL do projeto Supabase e a chave pública (anon).
+  Entre com o e-mail e a senha do administrador cadastrados no Supabase Auth.
+
+Funcionalidades: abas TVs, Servidores e Listas M3U (cadastrar, editar, ativar/desativar,
+excluir e buscar). Só a conta autenticada do administrador consegue ler e gravar;
+a chave pública sozinha não acessa as tabelas.
+
+Banco e função de ativação: veja a pasta ../supabase/schema.sql.
+Guia: ../documentacao/ATIVACAO-SUPABASE.md.

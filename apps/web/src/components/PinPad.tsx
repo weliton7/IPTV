@@ -25,7 +25,7 @@ export function PinPad({ value, onChange, onSubmit, length = 4 }: PinPadProps) {
   };
 
   return (
-    <div class="stack" style={{ gap: '0.5rem', maxWidth: '16rem' }}>
+    <div class="stack" style={{ maxWidth: '16rem' }}>
       <div class="search-bar" aria-live="polite">
         <span class="search-bar__value">
           {'●'.repeat(value.length)}
@@ -46,7 +46,7 @@ export function PinPad({ value, onChange, onSubmit, length = 4 }: PinPadProps) {
               onClick={() => press(key)}
               aria-label={key === 'back' ? 'Apagar' : key === 'ok' ? 'Confirmar' : key}
             >
-              {key === 'back' ? '⌫' : key === 'ok' ? 'OK' : key}
+              {key === 'back' ? 'Apagar' : key === 'ok' ? 'OK' : key}
             </Focusable>
           ))}
         </div>

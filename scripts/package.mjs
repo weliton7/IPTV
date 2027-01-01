@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const target = process.argv[2];
 
-if (!['webos', 'tizen', 'android'].includes(target)) {
-  console.error('Uso: node scripts/package.mjs <webos|tizen|android>');
+if (!['webos', 'tizen', 'android', 'firetv', 'tcl', 'vidaa', 'roku'].includes(target)) {
+  console.error('Uso: node scripts/package.mjs <webos|tizen|android|firetv|tcl|vidaa|roku>');
   process.exit(1);
 }
 
@@ -225,4 +225,89 @@ if (target === 'android') {
     console.log('Opções: abra apps/androidtv no Android Studio (Build > Generate Signed Bundle) ou');
     console.log('defina LEVEIPTV_GRADLE apontando para o gradle.bat e rode: npm run package:android');
   }
+}
+
+/** Zipa uma pasta em .zip sem dependência externa (PowerShell no Windows, zip no Unix). */
+function zipDir(dir, outFile) {
+  mkdirSync(dirname(outFile), { recursive: true });
+  rmSync(outFile, { force: true });
+  if (process.platform === 'win32') {
+    // O Compress-Archive grava as entradas com barra invertida ("assets\\x.js"),
+    // o que quebra o unzip em Linux/TV. O tar do Windows (bsdtar) grava zip
+    // com barras normais.
+    const bsdtar = 'C:\\Windows\\System32\\tar.exe';
+    if (existsSync(bsdtar)) {
+      execSync(`"${bsdtar}" -a -c -f "${outFile}" -C "${dir}" .`, { cwd: root, stdio: 'inherit' });
+    } else {
+      execSync(
+        `powershell.exe -NoProfile -Command "Compress-Archive -Path '${dir}\\*' -DestinationPath '${outFile}' -Force"`,
+        { cwd: root, stdio: 'inherit' }
+      );
+    }
+  } else {
+    execSync(`cd "${dir}" && zip -qr "${outFile}" .`, { cwd: root, stdio: 'inherit', shell: true });
+  }
+  console.log(`Pacote gerado em ${outFile.replace(root, '').replace(/^[\\/]/, '')}`);
+}
+
+/** Fire TV (Fire OS / Amazon Appstore): mesmo casco Android, mas APK com features da Amazon. */
+if (target === 'firetv') {
+  const assets = join(root, 'apps/firetv/app/src/main/assets/www');
+  stage(assets);
+  cpSync(dist, assets, { recursive: true });
+  console.log('Build web copiado para apps/firetv/app/src/main/assets/www');
+  const firetvDir = join(root, 'apps/firetv');
+  const gradlew = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
+  const wrapper = join(firetvDir, gradlew);
+  const gradle = process.env.LEVEIPTV_GRADLE || (process.platform === 'win32' ? 'gradle.bat' : 'gradle');
+  if (existsSync(wrapper)) {
+    execSync(`${gradlew} assembleRelease`, { cwd: firetvDir, stdio: 'inherit', shell: true });
+    console.log('APK gerado em apps/firetv/app/build/outputs/apk/release/');
+  } else if (process.env.LEVEIPTV_GRADLE || hasCommand(gradle, '--version')) {
+    execSync(`${gradle} assembleRelease`, { cwd: firetvDir, stdio: 'inherit', shell: true });
+    console.log('APK gerado em apps/firetv/app/build/outputs/apk/release/');
+  } else {
+    console.log('Gradle wrapper ausente e Gradle fora do PATH. Estrutura web já está em assets/www.');
+    console.log('Abra apps/firetv no Android Studio (Build > Build APK) ou rode com LEVEIPTV_GRADLE.');
+  }
+}
+
+/** TCL (Google TV / Android TV): mesmo casco Android, mas AAB com applicationId br.com.leveiptv.tcl. */
+if (target === 'tcl') {
+  const assets = join(root, 'apps/tcl/app/src/main/assets/www');
+  stage(assets);
+  cpSync(dist, assets, { recursive: true });
+  console.log('Build web copiado para apps/tcl/app/src/main/assets/www');
+  const tclDir = join(root, 'apps/tcl');
+  const gradlew = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
+  const wrapper = join(tclDir, gradlew);
+  const gradle = process.env.LEVEIPTV_GRADLE || (process.platform === 'win32' ? 'gradle.bat' : 'gradle');
+  if (existsSync(wrapper)) {
+    execSync(`${gradlew} bundleRelease`, { cwd: tclDir, stdio: 'inherit', shell: true });
+    console.log('AAB gerado em apps/tcl/app/build/outputs/bundle/release/');
+  } else if (process.env.LEVEIPTV_GRADLE || hasCommand(gradle, '--version')) {
+    execSync(`${gradle} bundleRelease`, { cwd: tclDir, stdio: 'inherit', shell: true });
+    console.log('AAB gerado em apps/tcl/app/build/outputs/bundle/release/');
+  } else {
+    console.log('Gradle wrapper ausente e Gradle fora do PATH. Estrutura web já está em assets/www.');
+    console.log('Abra apps/tcl no Android Studio (Build > Generate Signed Bundle) ou rode com LEVEIPTV_GRADLE.');
+  }
+}
+
+/** Hisense VIDAA (HTML5): build web + manifest.json da plataforma em um .zip. */
+if (target === 'vidaa') {
+  const app = stage(join(root, 'build/vidaa/app'));
+  cpSync(dist, app, { recursive: true });
+  cpSync(join(root, 'apps/vidaa/manifest.json'), join(app, 'manifest.json'));
+  cpSync(join(root, 'apps/vidaa/icons'), join(app, 'icons'), { recursive: true });
+  zipDir(app, join(root, 'dist/LeveIPTV-vidaa.zip'));
+  console.log('Envie o .zip no processo de parceiro VIDAA (Partner Engagement) ou publique o build em HTTPS.');
+}
+
+/** Roku (SceneGraph/BrightScript): canal nativo empacotado em .zip para o Dashboard. */
+if (target === 'roku') {
+  const app = stage(join(root, 'build/roku/app'));
+  cpSync(join(root, 'apps/roku'), app, { recursive: true });
+  zipDir(app, join(root, 'dist/LeveIPTV-roku.zip'));
+  console.log('Envie o .zip no Roku Developer Dashboard ou instale em modo desenvolvedor.');
 }

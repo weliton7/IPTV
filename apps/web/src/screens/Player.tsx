@@ -62,17 +62,23 @@ function sameSnapshot(a: PlayerSnapshot, b: PlayerSnapshot): boolean {
 }
 
 function sameCapabilities(a: PlayerCapabilities, b: PlayerCapabilities): boolean {
-  if (a.audio.length !== b.audio.length || a.subtitles.length !== b.subtitles.length || a.qualities.length !== b.qualities.length) {
+  if (
+    a.audio.length !== b.audio.length ||
+    a.subtitles.length !== b.subtitles.length ||
+    a.qualities.length !== b.qualities.length
+  ) {
     return false;
   }
   for (let index = 0; index < a.audio.length; index += 1) {
     if (a.audio[index].id !== b.audio[index].id || a.audio[index].label !== b.audio[index].label) return false;
   }
   for (let index = 0; index < a.subtitles.length; index += 1) {
-    if (a.subtitles[index].id !== b.subtitles[index].id || a.subtitles[index].label !== b.subtitles[index].label) return false;
+    if (a.subtitles[index].id !== b.subtitles[index].id || a.subtitles[index].label !== b.subtitles[index].label)
+      return false;
   }
   for (let index = 0; index < a.qualities.length; index += 1) {
-    if (a.qualities[index].id !== b.qualities[index].id || a.qualities[index].label !== b.qualities[index].label) return false;
+    if (a.qualities[index].id !== b.qualities[index].id || a.qualities[index].label !== b.qualities[index].label)
+      return false;
   }
   return true;
 }
@@ -204,7 +210,14 @@ function PlayerView({ current }: { current: PlayerRoute }) {
     if (!mediaNow || mediaNow.live) return;
     const adapter = adapterRef.current;
     if (!adapter) return;
-    adapter.seek(snapshotRef.current.currentTime + delta);
+    const current = snapshotRef.current;
+    const limit = current.duration > 0 ? Math.max(0, current.duration - 0.5) : Number.POSITIVE_INFINITY;
+    const target = Math.min(limit, Math.max(0, current.currentTime + delta));
+    adapter.seek(target);
+    // Atualiza a posição na hora: apertos seguidos antes do próximo poll de
+    // 600 ms precisam acumular o salto, e não mirar todos no mesmo ponto antigo.
+    snapshotRef.current = { ...current, currentTime: target };
+    setSnapshot(snapshotRef.current);
     setOverlayVisible(true);
     activityRef.current = Date.now();
   };
@@ -277,8 +290,13 @@ function PlayerView({ current }: { current: PlayerRoute }) {
       back();
     };
 
+    // Conta falhas reportadas neste efeito: um erro síncrono do attach (ex.: URL
+    // .ts no player web ou conteúdo misto) não pode ser apagado pelo sucesso do boot.
+    let errorEpoch = 0;
+
     const reportError = (message: string) => {
       if (disposed) return;
+      errorEpoch += 1;
       if (retriesRef.current < 3) {
         retriesRef.current += 1;
         setNotice(t('player.reconnecting'));
@@ -302,6 +320,10 @@ function PlayerView({ current }: { current: PlayerRoute }) {
 
     const boot = async () => {
       adapter = createPlayerAdapter();
+      // Preferência de qualidade antes do loadSource: sem isto o primeiro
+      // fragmento ainda usa o ABR automático e pode vir em resolução maior.
+      if (adapter instanceof Html5Player) adapter.setQualityPreference(prefs.value.quality);
+      const epoch = errorEpoch;
       try {
         await attach(adapter);
       } catch (firstError) {
@@ -322,9 +344,11 @@ function PlayerView({ current }: { current: PlayerRoute }) {
         } catch {
           /* ignore */
         }
-        adapter = new Html5Player();
+        const fallback = new Html5Player();
+        fallback.setQualityPreference(prefs.value.quality);
+        adapter = fallback;
         try {
-          await attach(adapter);
+          await attach(fallback);
         } catch {
           if (!disposed) setError(firstMessage || t('player.errorTitle'));
           return;
@@ -339,8 +363,10 @@ function PlayerView({ current }: { current: PlayerRoute }) {
       const caps = adapter.getCapabilities();
       setCapabilities((previous) => (sameCapabilities(previous, caps) ? previous : caps));
       if (!subtitleAppliedRef.current && caps.subtitles.length > 0) applySubtitlePreference(adapter, caps);
-      setError(null);
-      setNotice(null);
+      if (errorEpoch === epoch) {
+        setError(null);
+        setNotice(null);
+      }
     };
 
     void boot();
@@ -462,6 +488,27 @@ function PlayerView({ current }: { current: PlayerRoute }) {
     }, 40);
   }, [menu]);
 
+  // O aviso "A seguir" nasce com o overlay escondido e o foco no body: o OK do
+  // controle não o alcançava. Foca "Assistir agora" assim que o aviso aparece;
+  // ao cancelar, devolve o foco ao botão principal do overlay.
+  useEffect(() => {
+    if (error) return;
+    if (countdown !== null) {
+      if (!upcoming) return;
+      const timer = window.setTimeout(() => {
+        document.querySelector<HTMLElement>('.player__next [data-autofocus="true"]')?.focus();
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
+    if (!visibleRef.current) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body) return;
+    const timer = window.setTimeout(() => {
+      overlayRef.current?.querySelector<HTMLElement>('[data-autofocus="true"]')?.focus();
+    }, 40);
+    return () => window.clearTimeout(timer);
+  }, [countdown, error]);
+
   useEffect(() => {
     if (countdown === null) return;
     if (countdown <= 0) {
@@ -520,7 +567,10 @@ function PlayerView({ current }: { current: PlayerRoute }) {
     };
 
     // O casco Android TV dispara este evento ao ir para segundo plano.
+    // Cancela a contagem de "A seguir": sem isto, ao voltar para o app o
+    // episódio seguinte começava sozinho em vez de mostrar os controles.
     const onBackground = () => {
+      setCountdown(null);
       adapterRef.current?.pause();
     };
     // Ao voltar para o app, o player nativo fica pausado: mostra os controles

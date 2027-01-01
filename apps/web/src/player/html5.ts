@@ -19,7 +19,10 @@ export class Html5Player implements PlayerAdapter {
   private subtitleUrl: string | null = null;
   private subtitleTrack: HTMLTrackElement | null = null;
   private qualityPreference: QualityPreference = 'auto';
+  private volume = 1;
   private loadTimer: number | undefined;
+  /** Legenda escolhida (id hls.js ou null = desligada); undefined = ainda não escolhida. */
+  private subtitleId: number | null | undefined;
 
   /** Preferência global de qualidade (Configurações); vale no HLS com múltiplos níveis. */
   setQualityPreference(value: QualityPreference): void {
@@ -61,6 +64,9 @@ export class Html5Player implements PlayerAdapter {
     video.setAttribute('playsinline', 'true');
     video.preload = 'auto';
     video.autoplay = true;
+    // O Player chama setVolume(prefs.volume) antes do attach (quando o <video>
+    // ainda não existe); o volume guardado precisa valer desde o primeiro som.
+    video.volume = this.volume;
     container.appendChild(video);
     this.video = video;
 
@@ -104,6 +110,11 @@ export class Html5Player implements PlayerAdapter {
             );
           });
           hls.on(Hls.Events.MANIFEST_PARSED, () => this.applyQualityPreference(hls));
+          // O hls.js monta e remonta a lista de legendas depois do manifesto
+          // (e ao trocar de nível); reaplica a legenda escolhida para a
+          // preferência automática não se perder no primeiro carregamento.
+          hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => this.syncSubtitle(hls));
+          hls.on(Hls.Events.LEVEL_SWITCHED, () => this.syncSubtitle(hls));
           hls.loadSource(url);
           hls.attachMedia(video);
           this.hls = hls;
@@ -152,7 +163,8 @@ export class Html5Player implements PlayerAdapter {
   }
 
   setVolume(value: number): void {
-    if (this.video) this.video.volume = Math.max(0, Math.min(1, value));
+    this.volume = Math.max(0, Math.min(1, value));
+    if (this.video) this.video.volume = this.volume;
   }
 
   getSnapshot(): PlayerSnapshot {
@@ -200,9 +212,9 @@ export class Html5Player implements PlayerAdapter {
   }
 
   selectSubtitleTrack(id: number | null): void {
+    this.subtitleId = id;
     if (this.hls) {
-      this.hls.subtitleTrack = id ?? -1;
-      this.hls.subtitleDisplay = id !== null;
+      this.applySubtitle(this.hls);
       return;
     }
     const tracks = this.video?.textTracks;
@@ -210,6 +222,23 @@ export class Html5Player implements PlayerAdapter {
     for (let index = 0; index < tracks.length; index += 1) {
       tracks[index].mode = index === id ? 'showing' : 'disabled';
     }
+  }
+
+  private applySubtitle(hls: HlsJs): void {
+    const id = this.subtitleId;
+    if (id === undefined) return;
+    if (id !== null && (hls.subtitleTracks?.length ?? 0) === 0) return;
+    hls.subtitleTrack = id ?? -1;
+    hls.subtitleDisplay = id !== null;
+  }
+
+  /** Reaplica a legenda escolhida quando o hls.js reconstrói as faixas. */
+  private syncSubtitle(hls: HlsJs): void {
+    const id = this.subtitleId;
+    if (id === undefined) return;
+    if (id !== null && (hls.subtitleTracks?.length ?? 0) === 0) return;
+    if (hls.subtitleTrack === (id ?? -1) && hls.subtitleDisplay === (id !== null)) return;
+    this.applySubtitle(hls);
   }
 
   selectQuality(id: number): void {

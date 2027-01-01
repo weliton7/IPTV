@@ -1,8 +1,8 @@
 import {
   cleanText,
   cleanTitle,
+  M3uStreamParser,
   parseDurationSeconds,
-  parseM3U,
   parseXmltvAsync,
   parseYear,
   safeHttpUrl,
@@ -28,13 +28,16 @@ import { rememberAccount } from './session';
 const CATALOG_TTL = 6 * 60 * 60 * 1000;
 const EPG_TTL = 60 * 60 * 1000;
 /**
- * Teto de download das listas M3U (12 MB ≈ 50 mil entradas): listas reais de
- * provedores grandes passam de 130 MB; com 40 MB o WebView estourava a memória
- * ao montar o catálogo. 12 MB fica na mesma ordem do catálogo Xtream que cabe na TV.
+ * Teto de download das listas M3U (12 MB): listas reais de provedores grandes
+ * passam de 130 MB; com 40 MB o WebView estourava a memória ao montar o catálogo.
  */
 export const MAX_M3U_BYTES = 12 * 1024 * 1024;
-/** Teto de entradas M3U (protege listas com linhas curtas demais para o teto de bytes). */
-export const MAX_M3U_ENTRIES = 60_000;
+/**
+ * Teto de entradas M3U. Com 51 mil entradas (o teto antigo de 12 MB) a TV Tizen
+ * congelava ao montar e gravar o catálogo; 15 mil mantém canais, filmes e a
+ * navegação fluidos (o download para antes, ao atingir o teto).
+ */
+export const MAX_M3U_ENTRIES = 15_000;
 /** Teto de programas do EPG; mesmo número de docs/RISKS.md (R4). */
 export const MAX_PROGRAMMES = 30_000;
 const EPG_PAST_MS = 24 * 60 * 60 * 1000;
@@ -76,6 +79,134 @@ export async function fetchListText(
   return { ...result, attempts: LIST_ATTEMPTS };
 }
 
+export interface FetchM3uResult {
+  entries: M3uEntry[];
+  truncated: boolean;
+  /** Caracteres recebidos no último corpo (para diferenciar lista vazia de inválida). */
+  received: number;
+  attempts: number;
+}
+
+function streamError(error: unknown): Error {
+  const name = (error as Error)?.name;
+  if (name === 'AbortError') return new Error('O servidor demorou para responder. Verifique sua conexão.');
+  if (error instanceof TypeError) return new Error('Não foi possível conectar. Verifique a internet e a URL.');
+  return error instanceof Error ? error : new Error(String(error));
+}
+
+/** Cancela sem esperar: em alguns servidores o cancel trava o download. */
+function cancelReader(reader: ReadableStreamDefaultReader<Uint8Array>): void {
+  try {
+    void reader.cancel().catch(() => undefined);
+  } catch {
+    /* cancelamento é melhor esforço */
+  }
+}
+
+/**
+ * Baixa e lê a lista M3U ao mesmo tempo, parando no teto de bytes ou de entradas
+ * (sem baixar o resto de listas de 100+ MB). Cede o thread durante o download
+ * para a interface não congelar e repete a tentativa quando o provedor responde
+ * vazio (o mesmo problema de cache da Cloudflare tratado em fetchListText).
+ */
+export async function fetchM3uEntries(
+  url: string,
+  options: { maxBytes?: number; maxEntries?: number; timeoutMs?: number; fetchImpl?: typeof fetch } = {}
+): Promise<FetchM3uResult> {
+  const maxBytes = options.maxBytes ?? MAX_M3U_BYTES;
+  const maxEntries = options.maxEntries ?? MAX_M3U_ENTRIES;
+  const timeoutMs = options.timeoutMs ?? 45_000;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  let last: FetchM3uResult = { entries: [], truncated: false, received: 0, attempts: LIST_ATTEMPTS };
+
+  for (let attempt = 0; attempt < LIST_ATTEMPTS; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const parser = new M3uStreamParser(maxEntries);
+    const entries: M3uEntry[] = [];
+    let bytes = 0;
+    let chars = 0;
+    let sawContent = false;
+    let truncated = false;
+    let lastYield = Date.now();
+
+    const feed = (text: string): void => {
+      if (!text) return;
+      chars += text.length;
+      if (!sawContent && /\S/.test(text)) sawContent = true;
+      const parsed = parser.push(text);
+      if (parsed.length > 0) entries.push(...parsed);
+    };
+
+    try {
+      let response: Response;
+      try {
+        response = await fetchImpl(withCacheBuster(url, attempt), {
+          signal: controller.signal,
+          headers: { Accept: '*/*' },
+          redirect: 'follow'
+        });
+      } catch (error) {
+        throw streamError(error);
+      }
+      if (!response.ok) {
+        throw new Error(`O servidor respondeu ${response.status}. Confira o endereço da lista.`);
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) {
+        feed(await response.text());
+      } else {
+        const decoder = new TextDecoder('utf-8');
+        for (;;) {
+          if (parser.full) {
+            truncated = true;
+            cancelReader(reader);
+            break;
+          }
+          let chunk: ReadableStreamReadResult<Uint8Array>;
+          try {
+            chunk = await reader.read();
+          } catch (error) {
+            throw streamError(error);
+          }
+          if (chunk.done) break;
+          const value = chunk.value;
+          if (!value) continue;
+          bytes += value.byteLength;
+          if (bytes > maxBytes) {
+            const room = value.byteLength - (bytes - maxBytes);
+            feed(decoder.decode(value.subarray(0, Math.max(0, room)), { stream: false }));
+            truncated = true;
+            cancelReader(reader);
+            break;
+          }
+          feed(decoder.decode(value, { stream: true }));
+          if (Date.now() - lastYield >= 40) {
+            lastYield = Date.now();
+            await yieldToUi();
+          }
+        }
+        feed(decoder.decode());
+      }
+
+      const tail = parser.finish();
+      if (tail.length > 0) entries.push(...tail);
+      last = { entries, truncated: truncated || parser.full, received: chars, attempts: attempt + 1 };
+      if (entries.length > 0 || sawContent) return last;
+      // Corpo vazio: repete com anti-cache, como em fetchListText.
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return { ...last, entries: [], truncated: false, received: 0 };
+}
+
+/** Devolve o controle ao navegador para a interface continuar respondendo. */
+function yieldToUi(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 /** Descarta programas fora de [-1 dia, +7 dias] e respeita o teto de 30 mil. */
 export function capProgrammes<T extends { start: number; stop: number }>(programmes: T[], now = Date.now()): T[] {
   const from = now - EPG_PAST_MS;
@@ -85,6 +216,18 @@ export function capProgrammes<T extends { start: number; stop: number }>(program
 
 const SERIES_GROUP = /s[ée]ries?|temporadas?|novela|anime|doramas?/i;
 const MOVIE_GROUP = /filmes?|movies?|vod|cinema|lan[cç]amentos?/i;
+/**
+ * Arquivo de filme (não é transmissão ao vivo, que usa .ts/.m3u8 ou sem extensão).
+ * Provedores como o XUI mandam VOD em grupos como "Exclusivo" e "Drama", sem
+ * "Filme" no nome: sem esta regra ~49 mil filmes caíam em "TV ao Vivo".
+ */
+const MOVIE_FILE = /\.(?:mp4|mkv|avi|mov|webm|flv|m4v|wmv|mpg|mpeg|3gp)(?=$|[?#])/i;
+/**
+ * Transmissão ao vivo (HLS/MPEG-TS). Um canal de filmes/séries no grupo
+ * "Filmes" ou "Séries" não pode virar VOD só pelo nome do grupo: "Cinema em
+ * Casa" (.m3u8) saía da TV ao Vivo e aparecia em Filmes.
+ */
+const LIVE_STREAM = /\.(?:m3u8|m3u|ts)(?=$|[?#])/i;
 const SERIES_NAME = /(?:^|[\s._\-[\]()])S(\d{1,2})[\s._-]?E(\d{1,3})(?=$|[\s._\-[\]()])/i;
 const ALT_NAME = /(?:^|\s)(\d{1,2})x(\d{2,3})(?=$|\s)/;
 const YEAR_PATTERN = /\(?((?:19|20)\d{2})\)?/;
@@ -176,19 +319,23 @@ function addEpisode(
   });
 }
 
-function catalogFromM3U(entries: M3uEntry[], truncated = false): Catalog {
+/** Monta o catálogo em lotes, cedendo o thread para a TV não congelar. */
+async function catalogFromM3U(entries: M3uEntry[], truncated = false): Promise<Catalog> {
   const channels: Channel[] = [];
   const movies: Movie[] = [];
   const seriesByKey = new Map<string, Serie>();
   const usedBySerie = new Map<string, Map<number, Set<number>>>();
   let channelNumber = 0;
 
-  entries.forEach((entry, index) => {
+  for (let index = 0; index < entries.length; index += 1) {
+    if (index > 0 && index % 1500 === 0) await yieldToUi();
+    const entry = entries[index];
     const group = entry.group || 'Sem categoria';
+    const liveStream = LIVE_STREAM.test(entry.url);
     const seriesParts =
       SERIES_NAME.test(entry.name) || ALT_NAME.test(entry.name)
         ? splitEpisodeName(entry.name)
-        : SERIES_GROUP.test(group)
+        : SERIES_GROUP.test(group) && !liveStream
           ? { title: entry.name, season: 1, episode: 0 }
           : null;
 
@@ -212,10 +359,12 @@ function catalogFromM3U(entries: M3uEntry[], truncated = false): Catalog {
         usedBySerie.set(key, usedBySeason);
       }
       addEpisode(serie, seriesParts, entry, index, usedBySeason);
-      return;
+      continue;
     }
 
-    if (MOVIE_GROUP.test(group)) {
+    // VOD em HLS (.m3u8) no grupo de filmes só vira filme quando o nome traz o ano.
+    const movieByGroup = MOVIE_GROUP.test(group) && (!liveStream || YEAR_PATTERN.test(entry.name));
+    if (MOVIE_FILE.test(entry.url) || movieByGroup) {
       movies.push({
         id: `movie:${index}:${slug(entry.name)}`,
         name: cleanTitle(entry.name),
@@ -225,7 +374,7 @@ function catalogFromM3U(entries: M3uEntry[], truncated = false): Catalog {
         duration: entry.duration,
         year: parseYear(entry.name)
       });
-      return;
+      continue;
     }
 
     channelNumber += 1;
@@ -238,7 +387,7 @@ function catalogFromM3U(entries: M3uEntry[], truncated = false): Catalog {
       tvgId: entry.tvgId,
       number: channelNumber
     });
-  });
+  }
 
   return sortCatalog({
     channels,
@@ -621,21 +770,22 @@ export async function loadCatalog(profile: Profile, options: LoadOptions = {}): 
   }
   const url = safeHttpUrl(profile.url);
   if (!url) throw new Error('Informe uma URL M3U válida, começando com http:// ou https://.');
-  const { text, truncated } = await fetchListText(url, {
+  const { entries, truncated, received } = await fetchM3uEntries(url, {
     maxBytes: MAX_M3U_BYTES,
-    timeoutMs: 45_000,
-    xml: false
+    maxEntries: MAX_M3U_ENTRIES,
+    timeoutMs: 45_000
   });
-  const entries = parseM3U(text, MAX_M3U_ENTRIES);
   if (entries.length === 0) {
     throw new Error(
-      text.trim().length === 0
+      received === 0
         ? 'O provedor respondeu com uma lista vazia. Pode ser uma falha momentânea; tente novamente em alguns segundos.'
         : 'Nenhum canal encontrado na lista. Confira se o link é uma lista M3U válida.'
     );
   }
-  const catalog = catalogFromM3U(entries, truncated || entries.length >= MAX_M3U_ENTRIES);
-  await writeCached('catalog', profile.id, catalog, CATALOG_TTL);
+  const catalog = await catalogFromM3U(entries, truncated || entries.length >= MAX_M3U_ENTRIES);
+  // A Home recebe o catálogo antes da gravação no IndexedDB: em listas grandes a
+  // gravação (clonar vários MB) levava segundos e deixava a TV sem resposta.
+  void writeCached('catalog', profile.id, catalog, CATALOG_TTL);
   return catalog;
 }
 
@@ -785,15 +935,14 @@ export async function validateProfile(profile: Profile, options: ValidateOptions
   }
   const url = safeHttpUrl(profile.url);
   if (!url) throw new Error('Informe uma URL M3U válida.');
-  const { text } = await fetchListText(url, {
+  const { entries, received } = await fetchM3uEntries(url, {
     maxBytes: MAX_M3U_BYTES,
-    timeoutMs: options.budgetMs ?? 30_000,
-    xml: false
+    maxEntries: MAX_M3U_ENTRIES,
+    timeoutMs: options.budgetMs ?? 30_000
   });
-  if (text.trim().length === 0) {
+  if (received === 0) {
     throw new Error('O provedor respondeu com uma lista vazia. Tente novamente em alguns segundos.');
   }
-  const entries = parseM3U(text, MAX_M3U_ENTRIES);
   if (entries.length === 0) throw new Error('A lista respondeu, mas não tem canais M3U.');
   return { items: entries.length, elapsedMs: Date.now() - started };
 }

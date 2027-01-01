@@ -1,6 +1,6 @@
 # LeveIPTV
 
-Aplicativo de IPTV para Smart TV — **LG webOS, Samsung Tizen, Android TV** e navegador — com TV ao vivo, filmes e séries a partir da **sua** lista M3U ou conta Xtream Codes.
+Aplicativo de IPTV para Smart TV — **LG webOS, Samsung Tizen, Android TV, Amazon Fire TV, TCL (Google TV), Hisense VIDAA, Roku** e navegador — com TV ao vivo, filmes e séries a partir da **sua** lista M3U ou conta Xtream Codes.
 
 - Interface clara (`#F5F8FC`), 100% navegável só com o controle remoto
 - Base web única em **Preact + TypeScript + Vite**; no **Tizen** o vídeo vai para o AVPlay e no **Android TV** para o Media3/ExoPlayer (atrás da WebView); no webOS e no navegador, player HTML5 com `hls.js` carregado sob demanda
@@ -44,7 +44,7 @@ Para preencher o app e o painel com o Supabase, cadastre os secrets `VITE_SUPABA
 
 ## Testar na TV LG
 
-O pacote já sai pronto em `dist/br.com.leveiptv.app_1.0.0_all.ipk` — **≈ 573 KB** (572.600 bytes), sem assinatura, para Developer Mode (no webOS o vídeo usa o player HTML5/HLS):
+O pacote já sai pronto em `dist/br.com.leveiptv.app_1.0.0_all.ipk` — **≈ 574 KB** (587.504 bytes), sem assinatura, para Developer Mode (no webOS o vídeo usa o player HTML5/HLS):
 
 ```bash
 npm run package:webos      # build + ares-package
@@ -105,6 +105,10 @@ apps/
   tizen/        config.xml, ícones e splash para .wgt
   admin/        painel de TVs e servidores (HTML/CSS/JS puro, Supabase)
   androidtv/    projeto Android TV (WebView + Media3/ExoPlayer + leanback)
+  firetv/       casco Android para Amazon Fire TV (reutiliza androidtv)
+  tcl/          casco Android para TV TCL Google TV (reutiliza androidtv)
+  vidaa/        app HTML5 Hisense VIDAA (manifest.json, ícones)
+  roku/         canal nativo Roku (SceneGraph/BrightScript)
 packages/core/  modelos, parsers M3U/XMLTV, cliente Xtream, cache, busca e progresso
 scripts/        geração de ícones e empacotamento por plataforma
 supabase/       schema.sql (tabelas, RLS e RPC de ativação)
@@ -122,6 +126,7 @@ docs/           arquitetura, build, publicação, QA, riscos e textos de loja
 - [Correções aplicadas](docs/CORRECOES.md)
 - [Diagnóstico de conexão](docs/DIAGNOSTICO-CONEXAO.md)
 - [Ativação por MAC e painel de TVs](docs/ATIVACAO-SUPABASE.md)
+- [Plataformas de TV no Brasil](docs/PLATAFORMAS-BR.md)
 - [Textos de loja (pt-BR)](docs/STORE.md)
 - [Política de privacidade](docs/legal/privacidade.md) · [Termos de uso](docs/legal/termos.md)
 
@@ -129,7 +134,10 @@ docs/           arquitetura, build, publicação, QA, riscos e textos de loja
 
 | Plataforma | Artefato | Estado |
 |---|---|---|
-| LG webOS 4.0+ | `.ipk` | Gerado em `dist/br.com.leveiptv.app_1.0.0_all.ipk` (≈ 573 KB); instalar em Developer Mode com `ares-install`. Build legado garante execução no Chromium 53. Player HTML5 + hls.js (o pacote `webOSTV.js` não traz AVPlay) |
-| Samsung Tizen 5.5+ | `.wgt` assinado | `npm run package:tizen` gera `dist/LeveIPTV.wgt` (≈ 581 KB, perfil Samsung `LeveSamsung` para a TV real) e, quando o perfil local `LeveDevEmu` existe, `dist/LeveIPTV-emulador.wgt` (emulador TV 7.0). `npm run tizen:emulator` refaz os pacotes, instala o do emulador em `emulator-26101` e abre o app. Player AVPlay com fallback HTML5 |
-| Android TV | `.aab` / `.apk` | Casca WebView + Media3/ExoPlayer + leanback. `npm run package:android` gera `dist/LeveIPTV-android-tv.aab` (release assinado, 4.196.986 bytes) e o APK de release assinado fica em `apps/androidtv/app/build/outputs/apk/release/app-release.apk` (5.584.190 bytes, copiado para `dist/LeveIPTV-android-tv.apk`); a assinatura exige o keystore local (veja [Build e assinatura](docs/BUILD.md)) |
-| Roku | `.pkg` | Fase 2 (não implementado nesta entrega) |
+| LG webOS 4.0+ | `.ipk` | Gerado em `dist/br.com.leveiptv.app_1.0.0_all.ipk` (≈ 574 KB); instalar em Developer Mode com `ares-install`. Build legado garante execução no Chromium 53. Player HTML5 + hls.js (o pacote `webOSTV.js` não traz AVPlay) |
+| Samsung Tizen 5.5+ | `.wgt` assinado | `npm run package:tizen` gera `dist/LeveIPTV.wgt` (≈ 577 KB, perfil Samsung `LeveSamsung` para a TV real) e, quando o perfil local `LeveDevEmu` existe, `dist/LeveIPTV-emulador.wgt` (emulador TV 7.0). `npm run tizen:emulator` refaz os pacotes, instala o do emulador em `emulator-26101` e abre o app. Player AVPlay com fallback HTML5 |
+| Android TV | `.aab` / `.apk` | Casca WebView + Media3/ExoPlayer + leanback. `npm run package:android` gera `dist/LeveIPTV-android-tv.aab` (release assinado, 4.206.585 bytes) e o APK de release assinado fica em `apps/androidtv/app/build/outputs/apk/release/app-release.apk` (5.613.584 bytes, copiado para `dist/LeveIPTV-android-tv.apk`); a assinatura exige o keystore local (veja [Build e assinatura](docs/BUILD.md)) |
+| Amazon Fire TV (Fire OS) | `.apk` | Novo em `apps/firetv`: reutiliza o casco Android TV, manifesto `amazon.hardware.fire_tv` e `applicationId br.com.leveiptv.firetv`; `npm run package:firetv` gera o APK de release assinado. Veja [Plataformas de TV no Brasil](docs/PLATAFORMAS-BR.md) |
+| TCL (Google TV / Android TV) | `.aab` | Novo em `apps/tcl`: reutiliza o casco Android TV, manifesto Google TV e `applicationId br.com.leveiptv.tcl`; `npm run package:tcl` gera o AAB de release assinado. Veja [Plataformas de TV no Brasil](docs/PLATAFORMAS-BR.md) |
+| Hisense VIDAA U4+ | `.zip` HTML5 | Novo em `apps/vidaa`: app HTML5 com o mesmo build web, `manifest.json` e ícones; `npm run package:vidaa` gera `dist/LeveIPTV-vidaa.zip` para o processo de parceiro VIDAA |
+| Roku OS | `.zip` / `.pkg` | Novo em `apps/roku`: canal nativo SceneGraph/BrightScript com o mapa completo (login, Home, Filmes, Séries, TV ao vivo com EPG, Busca, Detalhe, Player, Favoritos, Continuar assistindo, Controle parental e Configurações); `npm run package:roku` gera `dist/LeveIPTV-roku.zip` para o Roku Developer Dashboard. Falta testar em aparelho Roku real |

@@ -47,7 +47,7 @@ export function TopBar() {
         aria-label={t('nav.settings')}
         onClick={() => navigate({ name: 'settings' })}
       >
-        ⚙
+        ⚙ {t('nav.settings')}
       </Focusable>
     </header>
   );

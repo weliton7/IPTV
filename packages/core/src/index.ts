@@ -4,7 +4,7 @@ export * from './format';
 export * from './search';
 export * from './progress';
 export { isGroupBlocked } from './parental';
-export { parseM3U, type M3uEntry } from './parse/m3u';
+export { M3uStreamParser, parseM3U, type M3uEntry } from './parse/m3u';
 export {
   parseXmltv,
   parseXmltvAsync,

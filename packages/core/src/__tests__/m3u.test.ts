@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseM3U } from '../parse/m3u';
+import { M3uStreamParser, parseM3U } from '../parse/m3u';
 
 const SAMPLE = `\uFEFF#EXTM3U
 #EXTINF:-1 tvg-id="globo.sp" tvg-name="Globo SP" tvg-logo="https://cdn.example/globo.png" group-title="Filmes, Ação",Globo SP HD
@@ -53,5 +53,21 @@ describe('parseM3U', () => {
     const list = Array.from({ length: 5 }, (_, i) => `#EXTINF:-1,Canal ${i}\r\nhttp://a.b/${i}.m3u8`).join('\r\n');
     expect(parseM3U(list)).toHaveLength(5);
     expect(parseM3U(list, 2).map((entry) => entry.name)).toEqual(['Canal 0', 'Canal 1']);
+  });
+
+  it('M3uStreamParser devolve as mesmas entradas com pedaços quebrados no meio da linha', () => {
+    const parser = new M3uStreamParser();
+    const entries = [];
+    for (let i = 0; i < SAMPLE.length; i += 7) entries.push(...parser.push(SAMPLE.slice(i, i + 7)));
+    entries.push(...parser.finish());
+    expect(entries).toEqual(parseM3U(SAMPLE));
+  });
+
+  it('M3uStreamParser para no teto de entradas', () => {
+    const list = Array.from({ length: 10 }, (_, i) => `#EXTINF:-1,Canal ${i}\nhttp://a.b/${i}.m3u8\n`).join('');
+    const parser = new M3uStreamParser(3);
+    const entries = [...parser.push(list), ...parser.finish()];
+    expect(entries).toHaveLength(3);
+    expect(parser.full).toBe(true);
   });
 });

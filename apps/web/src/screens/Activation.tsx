@@ -52,7 +52,7 @@ export function ActivationScreen() {
             <Button variant="primary" onClick={() => void ensureActivation(true)} autofocus>
               {t('activation.retry')}
             </Button>
-            <div class="stack" style={{ marginTop: '0.9rem' }}>
+            <div class="stack" style={{ marginTop: '0.9rem', alignItems: 'flex-start' }}>
               <Focusable class="btn btn--ghost" onClick={enterDemoMode}>
                 {t('onboarding.orDemo')}
               </Focusable>

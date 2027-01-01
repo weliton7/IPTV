@@ -59,25 +59,45 @@ export function parseDurationSeconds(value?: string | number): number | undefine
 
 // Os intervalos incluem marcas combinantes de propósito: o teste é feito
 // caractere a caractere (for...of) e só quer saber se há letra ou número.
-// eslint-disable-next-line no-misleading-character-class
-const FIRST_LETTER = /[A-Za-zÀ-ÖØ-öø-ÿ0-9\u0100-\u02AF\u0370-\u03FF\u0400-\u04FF\u0600-\u06FF\u0900-\u097F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
+/* eslint-disable no-misleading-character-class */
+// RegExp por string: o regex literal era quebrado pelo Prettier e a diretiva
+// de linha do ESLint deixava de valer.
+const FIRST_LETTER = new RegExp(
+  '[A-Za-zÀ-ÖØ-öø-ÿ0-9\\u0100-\\u02AF\\u0370-\\u03FF\\u0400-\\u04FF\\u0600-\\u06FF\\u0900-\\u097F\\u3040-\\u30FF\\u3400-\\u9FFF\\uAC00-\\uD7AF]'
+);
+/* eslint-enable no-misleading-character-class */
 
 /**
  * Sigla para a capa de reserva. Ignora parênteses, traços e pontuação:
  * "(L) 23.5" virava "(2" e aparecia como um nome estranho no card.
  */
+function firstLetter(word: string): string {
+  for (const character of word) {
+    if (FIRST_LETTER.test(character)) return character.toUpperCase();
+  }
+  return '';
+}
+
+function letterCount(word: string): number {
+  let count = 0;
+  for (const character of word) if (FIRST_LETTER.test(character)) count += 1;
+  return count;
+}
+
+export function seasonLabel(count: number): string {
+  return `${count} ${count === 1 ? 'temporada' : 'temporadas'}`;
+}
+
 export function initials(name: string): string {
   const cleaned = cleanTitle(name);
-  const words = cleaned
-    .split(/\s+/)
-    .map((word) => {
-      for (const character of word) {
-        if (FIRST_LETTER.test(character)) return character.toUpperCase();
-      }
-      return '';
-    })
-    .filter(Boolean);
-  if (words.length >= 2) return `${words[0]}${words[1]}`;
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  // Palavras de ligação ("de", "da", "e") não geram sigla: "Diário de Viagem"
+  // ficava "DD" (Diário + de) em vez de "DV".
+  const significant = parts.filter((word) => letterCount(word) >= 3);
+  const pool = significant.length >= 2 ? significant : parts;
+  const letters = pool.map(firstLetter).filter(Boolean);
+  if (letters.length >= 2) return `${letters[0]}${letters[1]}`;
   const only = cleaned.replace(/[^\w\u00C0-\uFFFF]/g, '');
-  return (words[0] ?? only.slice(0, 2)).toUpperCase() || '?';
+  if (only.length >= 2) return only.slice(0, 2).toUpperCase();
+  return (letters[0] ?? only).toUpperCase() || '?';
 }

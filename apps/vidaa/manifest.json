@@ -1,0 +1,17 @@
+{
+  "id": "br.com.leveiptv.vidaa",
+  "package": "br.com.leveiptv.vidaa",
+  "name": "LeveIPTV",
+  "version": "1.0.0",
+  "versionCode": 1,
+  "entry": "index.html",
+  "orientation": "landscape",
+  "fullscreen": true,
+  "icons": {
+    "192": "icons/icon-192.png",
+    "512": "icons/icon-512.png"
+  },
+  "splash": "icons/splash-1920x1080.png",
+  "permissions": ["network", "storage"],
+  "urls": ["*"]
+}

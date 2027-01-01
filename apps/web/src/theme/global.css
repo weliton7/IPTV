@@ -103,7 +103,8 @@ button {
   display: flex;
   align-items: center;
   padding: 0 var(--safe-x);
-  background: rgba(245, 248, 252, 0.94);
+  /* Opaca: com transparência o conteúdo rolado aparecia atrás do menu. */
+  background: var(--bg-base);
   border-bottom: 1px solid var(--border-subtle);
   z-index: 40;
   transition:
@@ -112,7 +113,7 @@ button {
 }
 
 [data-theme='dark'] .topbar {
-  background: rgba(16, 24, 38, 0.94);
+  background: var(--bg-base);
 }
 
 .topbar--hidden {
@@ -178,7 +179,6 @@ button {
 .nav__item.focused {
   background: var(--brand-primary);
   color: var(--text-inverse);
-  outline-color: var(--text-inverse);
 }
 
 /* ---------- Foco universal ---------- */
@@ -194,6 +194,13 @@ button {
 .focusable:focus {
   outline: 4px solid var(--brand-focus);
   outline-offset: -3px;
+}
+
+/* Precisa vir depois de .focusable:focus (mesma especificidade): o anel do
+   item focado é branco sobre o preenchimento azul. */
+.nav__item:focus,
+.nav__item.focused {
+  outline-color: var(--text-inverse);
 }
 
 /* ---------- Botões ---------- */
@@ -456,6 +463,13 @@ button {
   background-size: cover;
   background-position: center;
   opacity: 0.35;
+}
+
+/* Pôster em pé no herói: fundo desfocado em vez de arte esticada. */
+.hero__art--poster {
+  opacity: 0.65;
+  filter: blur(30px) saturate(1.15);
+  transform: scale(1.18);
 }
 .app-image--loading {
   display: block;
@@ -1069,6 +1083,7 @@ button {
 .settings {
   padding-top: calc(var(--header-height) + 1rem);
   max-width: 60rem;
+  margin: 0 auto;
 }
 
 .settings__group {
@@ -1302,9 +1317,10 @@ button {
   animation: fade-in 160ms ease;
 }
 
+/* No rodapé: no topo o aviso cobria a barra fixa (logo e abas). */
 .offline-banner {
   position: fixed;
-  top: 0;
+  bottom: 0;
   left: 0;
   right: 0;
   z-index: 200;

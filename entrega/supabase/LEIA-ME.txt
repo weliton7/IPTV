@@ -1,0 +1,12 @@
+Banco e ativação (Supabase)
+Arquivo: schema.sql
+
+Rode o arquivo inteiro no SQL Editor do projeto Supabase. Pode rodar de novo sem apagar dados.
+Ele cria:
+- public.servidores, public.listas e public.clientes (com normalização do código do aparelho);
+- regras RLS: só usuários autenticados leem/gravam; a chave pública (anon) não acessa tabelas;
+- função public.ativar_dispositivo(p_mac text): liberada para anon, devolve a conexão
+  (Xtream ou lista M3U) somente de TV ativa com servidor/lista ativo.
+
+Projeto configurado: https://xwrledebxjidcncybqwh.supabase.co
+Guia completo: ../documentacao/ATIVACAO-SUPABASE.md.

@@ -1,0 +1,9 @@
+LeveIPTV — app web (build estático)
+Arquivos: index.html, assets/, icon.png, servers.json
+
+É o build web usado dentro dos apps webOS, VIDAA, Fire TV, TCL e Android TV.
+Pode ser servido em qualquer hospedagem estática (HTTPS recomendado).
+Já inclui a URL e a chave pública do painel (lidas de apps/web/.env.local no build).
+
+Gerar de novo no projeto: npm run build (refaz apps/web/dist com as chaves atuais).
+Fonte: apps/web e packages/core.

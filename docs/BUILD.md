@@ -123,7 +123,7 @@ npm run package:android                        # gera o .aab de release assinado
 cd apps/androidtv && "$LEVEIPTV_GRADLE" assembleRelease   # gera o APK de release assinado
 ```
 
-Keystore local (fora do Git): `C:/Users/Usuario/android-build-tools/keystore/leveiptv-release.jks`, alias `leveiptv`, com a senha no `leveiptv-release.txt` ao lado e em `apps/androidtv/keystore.properties`. Sem `ANDROID_HOME` no ambiente, o Gradle também aceita `apps/androidtv/local.properties` com `sdk.dir=...` (esse arquivo não está no `.gitignore`; prefira a variável). Resultado de 27/12/2026: `app-release.apk` 5.584.190 bytes, `app-release.aab` 4.196.986 bytes, `apksigner verify` OK (esquemas v1 e v2), `zipalign` OK, `package br.com.leveiptv.app`, `targetSdkVersion 36`, `leanback-launchable-activity` presente, certificado `CN=LeveIPTV` (SHA-256 `220a561a2af05f5d5686f9deabb731be66ab06d23193f12605316edd744bc98b`). Os dois arquivos foram copiados para `dist/LeveIPTV-android-tv.apk` e `dist/LeveIPTV-android-tv.aab`.
+Keystore local (fora do Git): `C:/Users/Usuario/android-build-tools/keystore/leveiptv-release.jks`, alias `leveiptv`, com a senha no `leveiptv-release.txt` ao lado e em `apps/androidtv/keystore.properties`. Sem `ANDROID_HOME` no ambiente, o Gradle também aceita `apps/androidtv/local.properties` com `sdk.dir=...` (esse arquivo não está no `.gitignore`; prefira a variável). Resultado de 01/01/2027 (pacotes refeitos após o BLOCO 35/36): `app-release.apk` 5.613.584 bytes, `app-release.aab` 4.206.585 bytes, `apksigner verify` OK (esquemas v1 e v2), `zipalign` OK, `package br.com.leveiptv.app`, `targetSdkVersion 36`, `leanback-launchable-activity` presente, certificado `CN=LeveIPTV` (SHA-256 `220a561a2af05f5d5686f9deabb731be66ab06d23193f12605316edd744bc98b`). Os dois arquivos foram copiados para `dist/LeveIPTV-android-tv.apk` e `dist/LeveIPTV-android-tv.aab`.
 
 Depois, no Android Studio, abra `apps/androidtv` e:
 
@@ -141,6 +141,45 @@ gradle bundleRelease
 Antes de publicar, valide com `bundletool`/Play Console o requisito de **Leanback** e o banner 320×180 (`apps/androidtv/store/banner-320x180.png`).
 
 > `android:usesCleartextTraffic="true"` está habilitado porque muitos provedores IPTV usam HTTP. Se sua política exigir apenas HTTPS, remova essa linha do manifesto e valide a lista.
+
+## Amazon Fire TV (.apk)
+
+```bash
+npm run build
+npm run package:firetv   # copia dist para apps/firetv/app/src/main/assets/www e roda assembleRelease
+```
+
+A pasta `apps/firetv` reutiliza o código Java e os recursos de `apps/androidtv`
+(WebView + Media3/ExoPlayer) e muda só o `applicationId`
+(`br.com.leveiptv.firetv`) e o manifesto (`amazon.hardware.fire_tv`). A
+assinatura usa `apps/firetv/keystore.properties` ou as variáveis
+`LEVEIPTV_KEYSTORE*`, igual ao Android TV. Saída:
+`apps/firetv/app/build/outputs/apk/release/`. Teste com
+`adb connect <IP-do-Fire-TV>` e `adb install app-release.apk`.
+
+## Hisense VIDAA (.zip HTML5)
+
+```bash
+npm run build
+npm run package:vidaa   # gera dist/LeveIPTV-vidaa.zip (build web + manifest.json + ícones)
+```
+
+O VIDAA não tem SDK público nem emulador: o pacote é um `.zip` HTML5 com
+`manifest.json` e o app é carregado pela TV/parceiro (a VIDAA também aceita app
+hospedado em HTTPS). Player: HTML5 + `hls.js`. Envio pelo VIDAA Partner
+Engagement (`vidaa.com/partners`). Detalhes em `apps/vidaa/README.md`.
+
+## Roku (.zip / .pkg)
+
+```bash
+npm run assets         # gera apps/roku/images (ícones e splash)
+npm run package:roku   # gera dist/LeveIPTV-roku.zip
+```
+
+O canal é nativo em BrightScript/SceneGraph (`apps/roku`). Para testar, ative o
+*Developer mode* no Roku e envie o `.zip` em `http://<IP-do-Roku>`
+(*Development Application Installer*). Para a loja, envie o `.zip` no Roku
+Developer Dashboard; o `.pkg` assinado é gerado pelo próprio dashboard.
 
 ## CSP
 

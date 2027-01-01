@@ -31,7 +31,7 @@ import { accountFor, accountStatus } from '../data/session';
 import { pushBackHandler } from '../ui/backHandlers';
 import { t, localeLabels, type Locale } from '../i18n';
 
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 const RATINGS = [10, 12, 14, 16, 18];
 
 type Dialog =
@@ -607,7 +607,7 @@ export function SettingsScreen() {
 
       {dialog === 'privacy' && (
         <Modal title={t('settings.privacy')} onClose={() => setDialog(null)} wide>
-          <div class="stack" style={{ gap: '0.8rem' }}>
+          <div class="stack">
             <p class="muted">
               O LeveIPTV não hospeda, distribui nem vende conteúdo. O aplicativo apenas reproduz a lista que você
               cadastra. Suas credenciais ficam ofuscadas neste aparelho e não são enviadas para servidores do
@@ -626,7 +626,7 @@ export function SettingsScreen() {
 
       {dialog === 'terms' && (
         <Modal title={t('settings.terms')} onClose={() => setDialog(null)} wide>
-          <div class="stack" style={{ gap: '0.8rem' }}>
+          <div class="stack">
             <p class="muted">
               Você é responsável pela origem e pelo uso da lista cadastrada, incluindo a legalidade do acesso ao
               conteúdo e a assinatura junto ao seu provedor.
@@ -641,11 +641,12 @@ export function SettingsScreen() {
 
       {dialog === 'support' && (
         <Modal title={t('settings.about')} onClose={() => setDialog(null)}>
-          <div class="stack" style={{ gap: '0.5rem' }}>
+          <div class="stack">
             <p>LeveIPTV {APP_VERSION}</p>
             <p class="muted">Suporte: suporte@leveiptv.app</p>
             <p class="muted">
-              Plataformas: LG webOS, Samsung Tizen, Android TV e navegador. O canal Roku está planejado para a fase 2.
+              Plataformas: LG webOS, Samsung Tizen, Android TV, Amazon Fire TV, TCL (Google TV), Hisense VIDAA, Roku e
+              navegador.
             </p>
             <p class="muted">{t('settings.serverUpdated', { date: providerServersUpdatedAt.value })}</p>
           </div>

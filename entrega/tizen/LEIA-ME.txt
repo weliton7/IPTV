@@ -1,0 +1,7 @@
+LeveIPTV — Samsung Tizen
+Pacotes: LeveIPTV-tizen.wgt (TV), LeveIPTV-tizen-emulador.wgt (emulador) e
+LeveIPTV-tizen-app.zip (pacote anterior).
+
+Este aplicativo ficou fora do escopo dos testes pedidos.
+Instalar: Tizen Studio (sdb connect <IP>; tizen install -n LeveIPTV-tizen.wgt).
+Fonte: apps/tizen + apps/web.

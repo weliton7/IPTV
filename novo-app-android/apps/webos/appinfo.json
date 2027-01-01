@@ -1,0 +1,18 @@
+{
+  "id": "br.com.leveiptv.app",
+  "version": "1.0.0",
+  "vendor": "LeveIPTV",
+  "type": "web",
+  "main": "index.html",
+  "title": "LeveIPTV",
+  "icon": "icons/icon.png",
+  "largeIcon": "icons/largeIcon.png",
+  "bgImage": "icons/bgImage.png",
+  "splashBackground": "icons/splashBackground.png",
+  "bgColor": "#F5F8FC",
+  "requiredACG": [],
+  "disableBackHistoryAPI": true,
+  "uiRevision": 2,
+  "resolution": "1920x1080",
+  "supportPortraitMode": false
+}

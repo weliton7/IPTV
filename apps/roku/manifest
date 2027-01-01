@@ -1,0 +1,17 @@
+# LeveIPTV — Roku OS (SceneGraph / BrightScript)
+title=LeveIPTV
+subtitle=TV ao vivo, filmes e séries com a sua lista
+major_version=1
+minor_version=0
+build_version=0
+rsg_version=1.3
+ui_resolutions=fhd
+# Ícones de foco (HD e SD) e splash
+mm_icon_focus_hd=pkg:/images/icon-hd-290x218.png
+mm_icon_focus_sd=pkg:/images/icon-sd-246x140.png
+mm_icon_side_hd=pkg:/images/icon-side-hd-246x140.png
+splash_screen_fhd=pkg:/images/splash-1920x1080.png
+splash_screen_hd=pkg:/images/splash-1920x1080.png
+splash_screen_sd=pkg:/images/splash-1920x1080.png
+splash_color=#F5F8FC
+splash_min_time=1000

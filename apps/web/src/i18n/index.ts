@@ -213,7 +213,7 @@ const ptBR: Dictionary = {
   'player.tsUnsupported': 'Este canal usa MPEG-TS, formato que este player web não reproduz. Use um canal HLS (.m3u8) ou o app na Android TV.',
   'home.partialWarnings': 'Algumas seções não carregaram ({sections}).',
   'home.m3uTruncated':
-    'A lista M3U é muito grande e foi carregada em parte. Para ver a lista completa, entre com o login Xtream do provedor (usuário e senha).',
+    'A lista M3U é muito grande e foi carregada em parte: o app mostra os primeiros itens para a TV continuar rápida.',
   'live.showing': 'Mostrando {shown} de {total} canais',
   'live.loadMore': 'Mostrar mais canais',
   'live.guideHint': 'Programação das próximas horas.'
@@ -354,7 +354,7 @@ const en: Dictionary = {
   'player.tsUnsupported': 'This channel uses MPEG-TS, which the web player cannot play. Use an HLS channel (.m3u8) or the Android TV app.',
   'home.partialWarnings': 'Some sections failed to load ({sections}).',
   'home.m3uTruncated':
-    "The M3U playlist is very large and was loaded in part. For the full list, sign in with the provider's Xtream login (username and password).",
+    'The M3U playlist is very large and was loaded in part: the app shows the first items to keep the TV fast.',
   'live.showing': 'Showing {shown} of {total} channels',
   'live.loadMore': 'Show more channels',
   'live.guideHint': 'Upcoming schedule.'
@@ -474,7 +474,7 @@ const es: Dictionary = {
   'player.tsUnsupported': 'Este canal usa MPEG-TS, formato que el reproductor web no reproduce. Usa un canal HLS (.m3u8) o la app de Android TV.',
   'home.partialWarnings': 'Algunas secciones no cargaron ({sections}).',
   'home.m3uTruncated':
-    'La lista M3U es muy grande y se cargó en parte. Para ver la lista completa, inicia sesión con el login Xtream del proveedor (usuario y contraseña).',
+    'La lista M3U es muy grande y se cargó en parte: la app muestra los primeros elementos para mantener la TV rápida.',
   'live.showing': 'Mostrando {shown} de {total} canales',
   'live.loadMore': 'Mostrar más canales',
   'live.guideHint': 'Programación de las próximas horas.'

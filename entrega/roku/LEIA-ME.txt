@@ -1,0 +1,19 @@
+LeveIPTV — Roku OS
+Pacote: LeveIPTV-roku.zip (canal SceneGraph/BrightScript, versão 1.0.0)
+
+Instalar em modo desenvolvedor:
+1. Ative o modo desenvolvedor no Roku (Home 3x, Home + Voltar 2x).
+2. Abra http://<IP-do-Roku> no navegador da mesma rede.
+3. Envie o LeveIPTV-roku.zip em "Development Application Installer".
+   (Para publicar, envie o .zip no Roku Developer Dashboard.)
+
+Ativação pelo painel:
+- Na abertura, o app consulta o painel e mostra o código RKU-<ID do Roku> se o aparelho
+  não estiver cadastrado.
+- Cadastre o código no painel (aba TVs) e escolha "Atualizar / Tentar novamente".
+- O painel pode cadastrar a TV com conta Xtream (servidor, usuário e senha) ou com lista M3U.
+
+Testado: sintaxe com bsc (0 erros/avisos); lógica de ativação com brs (17 casos);
+pacote refeito (BLOCO 45). Player revisado no BLOCO 42.
+PENDENTE: testar em aparelho/TV Roku real. Não há aparelho nem emulador Roku aqui.
+Fonte: apps/roku.

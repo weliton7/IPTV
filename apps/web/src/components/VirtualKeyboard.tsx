@@ -98,7 +98,7 @@ export function VirtualKeyboard(props: VirtualKeyboardProps) {
           Espaço
         </Focusable>
         <Focusable class="key" onClick={onBackspace} aria-label="Apagar">
-          ⌫
+          Apagar
         </Focusable>
         <Focusable class="key" onClick={onClear} aria-label="Limpar">
           Limpar

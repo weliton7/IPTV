@@ -1,4 +1,4 @@
-export type Platform = 'webos' | 'tizen' | 'android' | 'roku' | 'web';
+export type Platform = 'webos' | 'tizen' | 'android' | 'vidaa' | 'firetv' | 'roku' | 'web';
 
 interface PlatformWindow extends Window {
   webOS?: { platform?: unknown };
@@ -7,6 +7,11 @@ interface PlatformWindow extends Window {
   };
   avplay?: unknown;
   webapis?: { avplay?: unknown; productinfo?: { getModel?: () => string } };
+  /** Hisense VIDAA expõe a ponte Hisense_* quando o app é hospedado na TV. */
+  Hisense_installApp?: unknown;
+  Hisense_registerKey?: unknown;
+  /** Amazon Fire TV (Fire OS) usa o mesmo WebView do casco Android. */
+  amazon?: unknown;
 }
 
 function ua(): string {
@@ -18,7 +23,9 @@ export function detectPlatform(): Platform {
   const win = (typeof window !== 'undefined' ? window : {}) as PlatformWindow;
   if (/Web0S|webOS/i.test(agent) || Boolean(win.webOS)) return 'webos';
   if (/Tizen/i.test(agent) || Boolean(win.tizen)) return 'tizen';
-  if (/Android TV|GoogleTV|Google TV|BRAVIA|AFT[A-Z]|Philco|AOC|Multilaser|TCL/i.test(agent)) return 'android';
+  if (/VIDAA|Hisense/i.test(agent) || Boolean(win.Hisense_installApp)) return 'vidaa';
+  if (/AFT[A-Z]|Fire ?TV|AFTS|AFTMM/i.test(agent) || (Boolean(win.amazon) && /Android/i.test(agent))) return 'firetv';
+  if (/Android TV|GoogleTV|Google TV|BRAVIA|Philco|AOC|Multilaser|TCL/i.test(agent)) return 'android';
   if (/Roku/i.test(agent)) return 'roku';
   return 'web';
 }

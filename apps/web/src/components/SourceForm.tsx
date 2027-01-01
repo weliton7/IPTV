@@ -232,7 +232,9 @@ export function SourceForm(props: SourceFormProps) {
   if (!kind) {
     return (
       <div class="stack" ref={formRef}>
-        <h2 style={{ margin: '0 0 1rem', fontSize: 'var(--fs-subtitle)' }}>{t('onboarding.choose')}</h2>
+        {!props.compact && (
+          <h2 style={{ margin: '0 0 1rem', fontSize: 'var(--fs-subtitle)' }}>{t('onboarding.choose')}</h2>
+        )}
         <div class="options">
           <Focusable class="option" autofocus onClick={() => choose('xtream')}>
             <div>{t('onboarding.login')}</div>
@@ -256,7 +258,7 @@ export function SourceForm(props: SourceFormProps) {
 
   return (
     <div class="stack" ref={formRef}>
-      {!loginMode && (
+      {!loginMode && !props.compact && (
         <h2 style={{ margin: '0 0 1rem', fontSize: 'var(--fs-subtitle)' }}>
           {kind === 'm3u' ? t('onboarding.m3u') : t('onboarding.login')}
         </h2>

@@ -202,6 +202,32 @@ function drawText(buffer, width, height, text, left, top, scale, color) {
   }
 }
 
+function brandCard(width, height) {
+  const buffer = Buffer.alloc(width * height * 4);
+  const light = [0xea, 0xf2, 0xff];
+  const lightB = [0xe8, 0xf7, 0xf4];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const t = Math.min(1, (x / width) * 0.6 + (y / height) * 0.4);
+      const [r, g, b] = mix(light, lightB, t);
+      const offset = (y * width + x) * 4;
+      buffer[offset] = r;
+      buffer[offset + 1] = g;
+      buffer[offset + 2] = b;
+      buffer[offset + 3] = 255;
+    }
+  }
+  const size = Math.round(height * 0.4);
+  const left = Math.round(width * 0.08);
+  const top = Math.round((height - size) / 2);
+  drawTile(buffer, width, height, left, top, size, size * 0.22);
+  const scale = Math.max(2, Math.round(height / 70));
+  const textLeft = left + size + Math.round(size * 0.2);
+  const textTop = Math.round(height / 2 - (7 * scale) / 2);
+  drawText(buffer, width, height, 'LeveIPTV', textLeft, textTop, scale, [0x1e, 0x29, 0x3b]);
+  return encodePng(width, height, buffer);
+}
+
 function tvBanner() {
   const width = 320;
   const height = 180;
@@ -247,4 +273,19 @@ write('apps/androidtv/app/src/main/res/mipmap-xhdpi/ic_launcher.png', icon(96));
 write('apps/androidtv/app/src/main/res/drawable-xhdpi/tv_banner.png', tvBanner());
 write('apps/androidtv/store/icon-512.png', icon(512));
 write('apps/androidtv/store/banner-320x180.png', tvBanner());
+// Hisense VIDAA (app HTML5): ícones e splash. India.
+write('apps/vidaa/icons/icon-512.png', icon(512));
+write('apps/vidaa/icons/icon-192.png', icon(192));
+write('apps/vidaa/icons/splash-1920x1080.png', backdrop(1920, 1080));
+// Roku (canal SceneGraph): pôsteres de foco e splash.
+write('apps/roku/images/icon-hd-290x218.png', brandCard(290, 218));
+write('apps/roku/images/icon-sd-246x140.png', brandCard(246, 140));
+write('apps/roku/images/icon-side-hd-246x140.png', brandCard(246, 140));
+write('apps/roku/images/splash-1920x1080.png', backdrop(1920, 1080));
+// Amazon Fire TV: mesmo formato Android (banner 320x180 e ícone 512).
+write('apps/firetv/store/icon-512.png', icon(512));
+write('apps/firetv/store/banner-320x180.png', tvBanner());
+// TCL (Google TV / Android TV): mesmo formato Android (banner 320x180 e ícone 512).
+write('apps/tcl/store/icon-512.png', icon(512));
+write('apps/tcl/store/banner-320x180.png', tvBanner());
 console.log('Assets prontos.');

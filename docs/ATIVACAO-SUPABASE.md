@@ -2,7 +2,7 @@
 
 Fluxo opcional para gerenciar as TVs:
 
-1. A TV abre o app e lê o código do aparelho: no Tizen, o MAC (`webapis.network.getMac()`) e, se não houver, o DUID; no Android TV, o `ANDROID_ID` (`ATV-...`) pela ponte nativa; sem identificador nativo, um código local `TV-XXXXXXXX`.
+1. A TV abre o app e lê o código do aparelho: no Tizen, o MAC (`webapis.network.getMac()`) e, se não houver, `tizen.network.wifi.getMacAddress()`; depois o DUID; no Android TV, o `ANDROID_ID` (`ATV-...`) pela ponte nativa; sem identificador nativo, um código local `TV-XXXXXXXX`. O MAC pode vir com `:`, `-`, espaço ou os 12 dígitos seguidos; o app e o painel gravam sempre `AA:BB:CC:DD:EE:FF`.
 2. O app chama a função `ativar_dispositivo` no Supabase com esse código.
 3. Se a TV estiver cadastrada e ativa no painel, o app entra direto com usuário, senha e servidor do cadastro (sem onboarding).
 4. Se não estiver cadastrada, aparece a tela **Dispositivo não ativado** com o código para enviar ao suporte. Se o Supabase não responder, a mesma tela mostra o erro e o botão **Atualizar / Tentar novamente**.
@@ -59,7 +59,7 @@ npm run admin        # http://127.0.0.1:5174
 
 O painel é a pasta [`apps/admin`](../apps/admin) (HTML/CSS/JS puro, sem build) e pode ser publicado em qualquer hospedagem estática.
 
-1. Informe a URL do Supabase, a chave `anon` e o e-mail/senha do administrador. Para não repetir, preencha [`apps/admin/config.js`](../apps/admin/config.js).
+1. Informe a URL do Supabase, a chave `anon` e o e-mail/senha do administrador. Para não repetir, preencha [`apps/admin/config.js`](../apps/admin/config.js) (nesta máquina já está preenchido com a URL e a chave `anon` de `apps/web/.env.local`; só falta o login).
 2. Na aba **Servidores**, cadastre o endereço base do provedor (ex.: `http://provedor.top`).
 3. Na aba **TVs**, clique em **Nova TV**, cole o MAC/código mostrado na TV, escolha o servidor e informe usuário e senha IPTV.
 4. Na TV, use **Atualizar / Tentar novamente**. O app entra direto.
@@ -89,6 +89,7 @@ O teste de ponta a ponta na TV precisa do pacote instalado (`npm run package:tiz
 
 - A chave `anon` fica no pacote do app e é pública. A proteção das tabelas está nas regras RLS: só a conta autenticada do administrador lê `clientes` e `servidores`.
 - A TV usa só a função `ativar_dispositivo`, que devolve as credenciais de **um** cadastro por chamada.
+- O estado de conectividade de cada projeto fica em `public.projetos` (só a conta autenticada acessa). Grave de novo com `node scripts/save-project-status.mjs`.
 - O MAC não é um segredo: quem tiver a chave `anon` e souber um MAC cadastrado consegue chamar a função. Use a ativação para controle comercial simples, não como autenticação forte.
 - Se quiser revogação automática de credenciais expostas, troque a senha IPTV da TV no painel do provedor.
 
@@ -108,7 +109,11 @@ O teste de ponta a ponta na TV precisa do pacote instalado (`npm run package:tiz
 | `apps/admin/` | Painel de TVs e servidores |
 | `scripts/package.mjs` | Refaz o build web (chaves `VITE_*`) antes de empacotar |
 | `scripts/test-supabase.mjs` | Teste de fumaça contra o Supabase real |
+| `apps/roku/source/config.brs` | URL e chave pública do painel no app Roku |
+| `apps/roku/source/activation.brs` | Código `RKU-...` do aparelho, chamada POST e leitura da resposta |
+| `apps/roku/components/ActivationTask.brs` | Consulta ao painel fora da thread da interface |
+| `apps/roku/components/MainScene.brs` | Tela de ativação: carregando, bloqueado, erro, tentar de novo e demonstração |
 
 ## Outras plataformas
 
-Em TV Samsung/Tizen o código é o MAC (ou DUID). No Android TV é o `ANDROID_ID` no formato `ATV-...`, lido pela ponte nativa. No Android 8+, o `ANDROID_ID` muda se o app for reinstalado com outra chave de assinatura (por exemplo, build de debug e build de release); cadastre o código do pacote que vai ficar na TV. No navegador, emulador ou webOS o código é o `TV-XXXXXXXX` gerado e guardado no aparelho. Para webOS com MAC real seria preciso ler o identificador da plataforma nativa.
+Em TV Samsung/Tizen o código é o MAC (ou DUID). No Android TV é o `ANDROID_ID` no formato `ATV-...`, lido pela ponte nativa. No Android 8+, o `ANDROID_ID` muda se o app for reinstalado com outra chave de assinatura (por exemplo, build de debug e build de release); cadastre o código do pacote que vai ficar na TV. No Roku o código é `RKU-<ID do Roku>` (`roDeviceInfo.GetDeviceID()`); sem ID, usa o `TV-XXXXXXXX` guardado no registro do aparelho. No navegador, emulador ou webOS o código é o `TV-XXXXXXXX` gerado e guardado no aparelho. Para webOS com MAC real seria preciso ler o identificador da plataforma nativa.

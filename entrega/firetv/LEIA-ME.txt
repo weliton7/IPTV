@@ -1,0 +1,18 @@
+LeveIPTV — Amazon Fire TV
+Pacote: LeveIPTV-firetv.apk (release assinado, CN=LeveIPTV, versão 1.0.0)
+
+Instalar:
+1. Ligue "Depuração ADB" no Fire TV (Configurações > Meu Fire TV > Opções do desenvolvedor).
+2. adb connect <IP-do-FireTV>:5555
+3. adb install -r LeveIPTV-firetv.apk
+4. Abra o app LeveIPTV na TV.
+
+Ativação pelo painel:
+- O app consulta o painel na abertura e mostra o código ATV-XXXXXXXXXXXX
+  (ANDROID_ID do pacote). Se o pacote for reinstalado com outra assinatura, o código muda.
+- Cadastre o código no painel (aba TVs) e toque em "Atualizar / Tentar novamente".
+
+Testado: pacote de release assinado (apksigner exit 0); conectividade com o painel no build
+empacotado com a ponte Android simulada (BLOCOS 39, 43 e 46 de docs/CORRECOES.md).
+Pendente: testar em Fire TV física (instalar, ativar e repetir o roteiro de reprodução).
+Fonte: apps/firetv (mesmo casco Android de apps/androidtv + build web).

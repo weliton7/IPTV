@@ -284,6 +284,7 @@ export function LiveScreen() {
             <div class="options">
               {programmesForGuide.map((programme) => {
                 const past = programme.stop <= now;
+                const onAir = programme.start <= now && !past;
                 const replay = past && canReplay && programme.start >= now - archiveDays * 24 * 60 * 60 * 1000;
                 return (
                   <Focusable
@@ -309,7 +310,7 @@ export function LiveScreen() {
                     </div>
                     <div class="setting__hint">{programme.title}</div>
                     <div class="setting__hint">
-                      {replay ? t('live.replay') : past ? t('live.aired') : t('live.upcoming')}
+                      {replay ? t('live.replay') : past ? t('live.aired') : onAir ? t('live.now') : t('live.upcoming')}
                     </div>
                   </Focusable>
                 );

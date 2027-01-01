@@ -1,0 +1,7 @@
+LeveIPTV — Android TV (caixa)
+Pacotes: LeveIPTV-android-tv.apk e LeveIPTV-android-tv.aab (pacote br.com.leveiptv.app)
+
+Este aplicativo ficou fora do escopo dos testes de conectividade/reprodução pedidos.
+Pacote mantido para referência (build de 01/01/2027, mesmo casco de Fire TV e TCL).
+Instalar: adb install -r LeveIPTV-android-tv.apk
+Fonte: apps/androidtv.

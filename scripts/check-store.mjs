@@ -22,7 +22,14 @@ function walk(dir) {
 }
 
 // 1. Nenhum placeholder de domínio em configuração de app.
-for (const file of [...walk('apps/tizen'), ...walk('apps/webos'), ...walk('apps/androidtv')]) {
+for (const file of [
+  ...walk('apps/tizen'),
+  ...walk('apps/webos'),
+  ...walk('apps/androidtv'),
+  ...walk('apps/firetv'),
+  ...walk('apps/tcl'),
+  ...walk('apps/vidaa')
+]) {
   if (!/\.(xml|json|gradle|properties)$/.test(file)) continue;
   if (/yourdomain/i.test(readFileSync(file, 'utf8'))) fail(`${file} contém placeholder "yourdomain"`);
 }
@@ -52,6 +59,16 @@ const expected = [
   ['apps/tizen/icons/splash-1920x1080.png', 1920, 1080],
   ['apps/androidtv/store/banner-320x180.png', 320, 180],
   ['apps/androidtv/store/icon-512.png', 512, 512],
+  ['apps/firetv/store/banner-320x180.png', 320, 180],
+  ['apps/firetv/store/icon-512.png', 512, 512],
+  ['apps/tcl/store/banner-320x180.png', 320, 180],
+  ['apps/tcl/store/icon-512.png', 512, 512],
+  ['apps/vidaa/icons/icon-512.png', 512, 512],
+  ['apps/vidaa/icons/icon-192.png', 192, 192],
+  ['apps/vidaa/icons/splash-1920x1080.png', 1920, 1080],
+  ['apps/roku/images/icon-hd-290x218.png', 290, 218],
+  ['apps/roku/images/icon-sd-246x140.png', 246, 140],
+  ['apps/roku/images/splash-1920x1080.png', 1920, 1080],
   ['docs/screenshots/home-1920x1080.png', 1920, 1080],
   ['docs/screenshots/live-1920x1080.png', 1920, 1080],
   ['docs/screenshots/detail-1920x1080.png', 1920, 1080]

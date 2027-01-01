@@ -1,0 +1,79 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
+def releaseStoreFile = keystoreProperties['storeFile'] ?: System.getenv('LEVEIPTV_KEYSTORE')
+def releaseStorePassword = keystoreProperties['storePassword'] ?: System.getenv('LEVEIPTV_KEYSTORE_PASSWORD')
+def releaseKeyAlias = keystoreProperties['keyAlias'] ?: System.getenv('LEVEIPTV_KEY_ALIAS')
+def releaseKeyPassword = keystoreProperties['keyPassword'] ?: System.getenv('LEVEIPTV_KEY_PASSWORD')
+def releaseSigningReady = [releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword].every { it }
+
+android {
+    namespace 'br.com.leveiptv.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'br.com.leveiptv.app'
+        minSdk 21
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    signingConfigs {
+        release {
+            if (releaseSigningReady) {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Nunca usa a chave de debug: sem keystore o build de release falha abaixo.
+            if (releaseSigningReady) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        noCompress 'html', 'js', 'css', 'json'
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'androidx.media3:media3-exoplayer:1.4.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
+    implementation 'androidx.media3:media3-ui:1.4.1'
+}
+
+tasks.configureEach { task ->
+    if (task.name in ['bundleRelease', 'assembleRelease', 'packageRelease']) {
+        task.doFirst {
+            if (!releaseSigningReady) {
+                throw new GradleException(
+                    'Release sem assinatura: crie apps/androidtv/keystore.properties (storeFile, storePassword, keyAlias, keyPassword) ' +
+                    'ou defina LEVEIPTV_KEYSTORE, LEVEIPTV_KEYSTORE_PASSWORD, LEVEIPTV_KEY_ALIAS e LEVEIPTV_KEY_PASSWORD. ' +
+                    'Veja docs/PUBLISHING.md. A chave de debug não é usada em release.'
+                )
+            }
+        }
+    }
+}

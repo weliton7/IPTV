@@ -2,8 +2,9 @@ import { idbClearByAge, idbDelete, idbGet, idbPut, hasIndexedDb, type CacheStore
 
 const LEGACY_PREFIX = 'leveiptv.cache:';
 const MIGRATION_FLAG = 'leveiptv.idb-migrated';
-// v2: catálogo sem títulos vazios; invalida uma vez o cache salvo por versões anteriores.
-const KEY_VERSION = 'v2:';
+// v3: lista M3U com teto de 15 mil entradas e .mp4/.mkv como filmes; descarta o
+// catálogo gigante que a v1.0.2 gravava (51 mil itens, 13,5 MB) e trava a TV.
+const KEY_VERSION = 'v3:';
 const memory = new Map<string, { value: unknown; expires: number }>();
 let quotaWarned = false;
 

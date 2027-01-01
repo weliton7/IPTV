@@ -1,0 +1,16 @@
+LeveIPTV — Hisense VIDAA
+Pacote: LeveIPTV-vidaa.zip (build web + manifest.json da plataforma + ícones)
+
+Instalar / publicar:
+- Enviar o .zip no processo de parceiro VIDAA (Partner Engagement) ou publicar o conteúdo
+  em um endereço HTTPS e abrir a URL na TV.
+
+Ativação pelo painel:
+- O app consulta o painel na abertura e mostra o código TV-XXXXXXXX (código local guardado
+  no aparelho, pois o app não lê MAC nessa plataforma).
+- Cadastre o código no painel (aba TVs) e toque em "Atualizar / Tentar novamente".
+
+Testado: conectividade com o painel e reprodução (ao vivo HLS, legenda automática, qualidade,
+MP4, séries) em Chromium com agente VIDAA usando o conteúdo deste pacote (BLOCOS 41 e 46).
+Pendente: testar em TV Hisense física.
+Fonte: apps/vidaa + apps/web.

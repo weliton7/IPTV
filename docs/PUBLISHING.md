@@ -33,7 +33,20 @@ Checklist e textos comuns estão em [STORE.md](STORE.md). Nunca embuta credencia
 - Play Console: classificação de conteúdo, política de privacidade e `Pre-launch report` para TV.
 - Placeholders: `SEU_KEYSTORE.jks`, `SEU_ALIAS`, senhas do keystore (nunca no repositório).
 
-## Roku — Roku Channel Store (fase 2)
+## Amazon Fire TV — Amazon Appstore
+
+- APK de release assinado (`npm run package:firetv`), `applicationId br.com.leveiptv.firetv`, manifesto com `amazon.hardware.fire_tv` e `LEANBACK_LAUNCHER`.
+- Banner 320×180 (`apps/firetv/store/banner-320x180.png`), ícone 512×512 e screenshots 1920×1080.
+- Player Media3/ExoPlayer herdado do casco Android TV (HLS, MPEG-TS e MP4).
+- Envio no Amazon Appstore Developer Console; descrever que o app não hospeda conteúdo.
+
+## Hisense VIDAA — Partner Engagement
+
+- App HTML5 no `.zip` gerado por `npm run package:vidaa` (`dist/LeveIPTV-vidaa.zip`, com `manifest.json` e ícones) ou build hospedado em HTTPS.
+- Não existe portal público de desenvolvedor: o envio é feito pelo processo de parceiro VIDAA (`vidaa.com/partners`), com contrato e revisão técnica.
+- Ícones 512×512 e 192×192, splash 1920×1080 (`apps/vidaa/icons`). Player HTML5 + `hls.js`.
+
+## Roku — Roku Streaming Store
 
 - Canal SceneGraph/BrightScript, firmware 9.4+, `.pkg` assinado.
 - Ícones 290×218 (HD) e 246×140 (SD), splash 1920×1080, screenshots 1280×720.

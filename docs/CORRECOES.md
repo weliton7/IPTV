@@ -615,3 +615,224 @@ Método: build temporário que enviava o DOM ao PC por `fetch`/imagem (webhook.s
 **Para a loja:** o DUID do distribuidor só limita o sideload na TV; no publish o Seller Office reassina o pacote com o distribuidor oficial (fonte: guia Samsung/OTTEngine consultado em 29/12/2026). O upload é o próprio `dist/LeveIPTV.wgt`. Documentado em `docs/PUBLISHING.md`.
 
 **Pendente / não verificado:** o upload e a revisão no Samsung Seller Office dependem da conta Samsung `welitonsilvabarbosa7@gmail.com` no site (não automatizável aqui); também não foi instalado nesta rodada na TV real.
+
+## BLOCO 34 — Lista M3U gigante travando a TV Tizen na Home (31/12/2026)
+
+**Relato:** ao abrir o app com a lista M3U do provedor (VIP), carregou só a linha "Canais ao vivo" (cartões "SÉRIES ATUALIZADAS…", "FUTEBOL - JOGOS DO…", grupo "Área do Cliente"), demorou e a interface ficou sem resposta ao controle.
+
+**Causas medidas:** a lista VIP tem **135,6 MB e 542.792 entradas** (2.813 canais `.ts` no início, depois ~540 mil filmes `.mp4`). O app baixava 12 MB e montava **51.592 itens** numa única tarefa síncrona (`parseM3U` 0,85 s + `loadCatalog` 1,3 s num PC; na TV multiplica), gravava 13,5 MB no IndexedDB antes de mostrar a Home e, pior, classificava `.mp4` de grupos sem "Filme" no nome ("Exclusivo", "Drama", "Lançamentos 2025") como **canais ao vivo** (44.893 "canais", 6.431 filmes).
+
+**Correção:**
+- `packages/core/src/parse/m3u.ts`: `M3uStreamParser` incremental (lê pedaços do download, sem `split`); `parseM3U` usa o mesmo parser.
+- `apps/web/src/data/repository.ts`: `fetchM3uEntries` baixa e lê ao mesmo tempo, parando em 15 mil entradas ou 12 MB (sem baixar o resto da lista), cede o thread a cada 40 ms e mantém as 3 tentativas anti-cache; `catalogFromM3U` assíncrono (lote de 1.500 entradas); cache do catálogo gravado depois de devolver a Home (não bloqueia a tela); `validateProfile` usa o mesmo leitor.
+- `MAX_M3U_ENTRIES = 15_000` (era 60.000); arquivos `.mp4/.mkv/.avi/.mov/.webm/...` viram filmes mesmo em grupo sem "Filme".
+- `apps/web/src/i18n/index.ts`: aviso de lista parcial agora diz que o app mostra os primeiros itens para a TV continuar rápida (pt/en/es).
+- Versão 1.0.3 (`apps/tizen/config.xml`, `Settings.tsx`).
+
+**Verificado:** cópia real dos primeiros 12 MB processada com o código novo: **2.557 canais + 12.204 filmes + 239 séries, `truncated: true`, catálogo 3,65 MB** (era 13,5 MB), 0,96 s no PC; download real para no teto de 15 mil entradas (~3,5 MB). Typecheck 0; testes de `m3u.test.ts` e `repository.test.ts` OK (inclui classificação `.mp4`/`.ts`, teto de entradas e anti-cache). **Não verificado na TV Tizen real** (sem acesso ao aparelho).
+
+---
+
+## BLOCO 35 — Revisão visual completa no PC (01/01/2027)
+
+**Método:** build sem ativação (`VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY=`) servido em `127.0.0.1:4180`, com lista M3U/EPG/vídeos locais de teste (8 canais HLS, 6 filmes `.mp4`, 3 séries, pôsteres locais) em `127.0.0.1:8901`. Percorridas em janela 1920×1080 com Playwright visível e no painel Local browser: entrada (login, M3U, demonstração, teclado virtual), Home (herói, TV ao vivo, Filmes, Séries, Continuar assistindo, Favoritos), Filmes (categorias laterais), Séries e detalhe com episódios, TV ao Vivo + Guia, player de canal (HLS) e de filme (MP4) com controles, Busca com teclado, Configurações (listas, conta, tema escuro, idioma, qualidade, categorias bloqueadas, PIN, Sobre). Capturas em `screenshots/visual/` (não versionadas).
+
+**Bugs encontrados e corrigidos:**
+
+1. **Busca devolvia vazio com menos de 15 resultados** (`packages/core/src/search.ts`): o bucket de corte só era escolhido quando o total atingia o limite; "rio" não achava "Rio Selvagem". Agora, com menos que o limite, entram todos os resultados; teste novo `search.test.ts`.
+2. **Canal ao vivo saía da TV ao Vivo** (`apps/web/src/data/repository.ts`): `.m3u8`/`.ts` em grupo "Filmes"/"Séries" virava filme/série pelo nome do grupo ("Cinema em Casa" aparecia em Filmes). Nova regra `LIVE_STREAM`: canal `.m3u8`/`.ts` continua canal; VOD em HLS no grupo Filmes só é filme quando o nome traz o ano. Teste novo em `repository.test.ts`.
+3. **Iniciais erradas nas capas reserva** (`packages/core/src/format.ts`): palavras de ligação geravam sigla ("Diário de Viagem" = "DD"). Agora ignora palavras com menos de 3 letras → "DV"; uma palavra usa as duas primeiras letras. Teste novo `format.test.ts`.
+4. **Guia rotulava o programa no ar como "Em breve"** (`apps/web/src/screens/Live.tsx`): novo rótulo "Agora" quando `start <= agora < stop`.
+5. **Ano duplicado no título** (`packages/core/src/sanitize.ts`): "A Última Fronteira (2023)" aparecia com o ano no nome e no campo de ano. `cleanTitle` remove o ano entre parênteses no fim; ano que faz parte do nome ("1984", "Blade Runner 2049") fica. Testes em `sanitize.test.ts` e `repository.test.ts`.
+6. **Barra do topo translúcida** (`apps/web/src/theme/global.css`): cards e textos passavam a aparecer atrás do menu ao rolar. Fundo agora opaco (`var(--bg-base)`) nos dois temas.
+7. **Botão de configurações só com a engrenagem** (`apps/web/src/components/TopBar.tsx`): agora mostra "⚙ Configurações", igual a "Buscar".
+
+**Evidência:** `npx vitest run` → 49 arquivos, 316 testes OK; `npx playwright test` → 19/19 OK; `npm run typecheck` 0; `npm run build` OK; `check:contrast` 27/27; `check:legibility` 54/54; `check:compat` 0; `eslint` 0 erros (10 avisos de hooks). Reconferido na tela: Home com "Cinema em Casa" em TV ao vivo, títulos sem ano duplicado, séries com "DV", Guia com "Agora", busca "rio" com filme, série e canal, topbar opaca e com rótulo; 0 erro de console.
+
+**Observações (não são bugs, decisão de design):** "Continuar assistindo" só aparece após mais de 10 s de reprodução; Voltar na Home abre "Sair do LeveIPTV?"; em M3U o título do episódio mantém o nome original ("Série S01E01") ao lado de "T1 E01"; o herói usa o pôster quando não há imagem wide; Configurações fica em coluna à esquerda em 1920 px. Os pacotes em `dist/` precisam ser regerados (`npm run package:*`) para incluir estas correções.
+
+## BLOCO 36 — Próximos ajustes visuais, pacotes refeitos e emuladores (01/01/2027)
+
+**Ajustes visuais:**
+
+1. **Plural de temporadas** (`packages/core/src/format.ts`, `seasonLabel`): "1 temporada(s)" virou "1 temporada" / "2 temporadas" na Home e no detalhe de série; teste em `format.test.ts`.
+2. **Herói com pôster em pé** (`apps/web/src/screens/Home.tsx`, `.hero__art--poster` em `global.css`): quando a arte do destaque é vertical (altura > 1,15 × largura), o fundo fica desfocado (`blur(30px)`, leve ampliação) em vez de esticado/cortado atrás do texto.
+3. **Configurações centralizada** (`.settings { margin: 0 auto }`): em 1920 px a coluna de 60 rem fica no centro, sem o vazio à direita.
+4. **Aviso "sem internet" no rodapé** (`.offline-banner { bottom: 0 }`): no topo o aviso (z-index 200) cobria a barra fixa — logo e abas apareciam cortados no emulador webOS, que roda sem internet.
+
+**Empacotamento:**
+
+- `scripts/package.mjs` passou a usar o `tar.exe` do Windows (bsdtar) no `zipDir`: o `Compress-Archive` gravava as entradas com barra invertida (`assets\\x.js`), o que quebra o unzip em Linux/TV. Os `.zip` de Roku e VIDAA agora têm barras normais (`unzip -l` confirma `./assets/...`).
+- Fire TV e TCL exigem assinatura no release: passe `LEVEIPTV_KEYSTORE`, `LEVEIPTV_KEYSTORE_PASSWORD`, `LEVEIPTV_KEY_ALIAS` e `LEVEIPTV_KEY_PASSWORD` (ou crie `apps/firetv/keystore.properties` e `apps/tcl/keystore.properties`). Sem isso o `package:firetv`/`package:tcl` para em "Release sem assinatura".
+- `package:tizen` também gerou o pacote do emulador (`LeveDevEmu`) além do `LeveSamsung`.
+- `apps/androidtv` ganhou o APK de release (`assembleRelease`) além do AAB (`package:android`); os dois foram copiados para `dist/LeveIPTV-android-tv.apk` e `.aab`.
+
+**Pacotes refeitos com o BLOCO 35/36 (01/01/2027):**
+
+| Pacote | Tamanho |
+|---|---|
+| `dist/br.com.leveiptv.app_1.0.0_all.ipk` (webOS) | 587.504 bytes |
+| `dist/LeveIPTV.wgt` (Tizen TV) | 590.556 bytes |
+| `dist/LeveIPTV-emulador.wgt` (Tizen emulador) | 588.495 bytes |
+| `dist/LeveIPTV-android-tv.apk` | 5.613.584 bytes |
+| `dist/LeveIPTV-android-tv.aab` | 4.206.585 bytes |
+| `dist/LeveIPTV-vidaa.zip` | 578.742 bytes |
+| `dist/LeveIPTV-roku.zip` | 45.858 bytes |
+| `apps/firetv/app/build/outputs/apk/release/app-release.apk` | 5.613.623 bytes |
+| `apps/tcl/app/build/outputs/bundle/release/app-release.aab` | 4.206.572 bytes |
+
+**Testes nos emuladores:**
+
+- **webOS 6.0.0 (VirtualBox, headless):** `.ipk` instalado e aberto com `ares-install`/`ares-launch`. Sem internet o app mostra a ativação com o código do aparelho; "Ver demonstração" abriu a Home demo (banner de sem internet no rodapé, barra do topo livre). Navegação por controle (teclas do emulador) Home → cima → direita → Enter abriu a aba Filmes (12 títulos). "Assistir" abriu o player com controles; o vídeo demo remoto ficou em "Reconectando…" (esperado sem internet).
+- **Android TV 13 (emulador `LeveIPTV_TV`):** APK de release assinado instalado e aberto (o pacote de debug anterior precisou ser desinstalado: assinatura diferente). Ativação com o código `ATV-…`; 1 seta baixo + OK abriu a Home demo ("Big Buck Bunny", TV ao vivo, filmes, topbar "⚙ Configurações"). Sem `FATAL EXCEPTION` no logcat.
+- **Fire TV e TCL (mesmo emulador Android TV):** APKs de release assinados de `apps/firetv` e `apps/tcl` instalados e abertos; mesma Home demo, sem crash.
+- **Tizen TV 7.0 (`LeveTV7`):** o emulador subiu com `emulator-x86_64.exe -c C:\\tizen-studio-data\\emulator\\vms\\LeveTV7\\vm_launch.conf -q -enable-hax` (antes dado como indisponível), `sdb devices` listou `emulator-26101`. `tizen install -n dist/LeveIPTV-emulador.wgt -s emulator-26101` e `tizen run -p LeveIPTV00.LeveIPTV` funcionaram: ativação com o código `TV-…`, "Ver demonstração" abriu a Home demo e o controle remoto virtual levou à aba Filmes (12 títulos).
+- **VIDAA:** `dist/LeveIPTV-vidaa.zip` extraído e servido em `127.0.0.1:8910`, aberto no Chromium com UA `VIDAA Hisense`: tela "Dispositivo não ativado" (código `TV-…`) → "Ver demonstração" → Home demo, 0 erro de console.
+- **Roku:** sem aparelho/emulador. O `.zip` foi conferido (`unzip -l`: 20 arquivos, barras normais) e o `brs`/`bsc` não está mais instalado nesta máquina, então não houve execução de BrightScript nesta rodada.
+
+**Checks:** `npx vitest run` → 49 arquivos, 317 testes OK; `npm run typecheck` 0; `check:contrast` 27/27; `check:legibility` 0 abaixo de 18 px; `check:compat` 0; `eslint` 0 erros (10 avisos de hooks); Prettier OK nos arquivos alterados. Capturas novas em `screenshots/visual/` (`70`–`75` no PC, `80`/`81` VIDAA, `82`–`89` webOS e Android/Fire/TCL, `90`/`91` Tizen).
+
+**Observações:** os emuladores webOS/Android/Tizen estavam sem internet, então as capas da lista demo (URLs externas) aparecem com as iniciais de reserva e o player fica em "Reconectando…"; a ativação real precisa de internet e do código liberado no servidor. O `LeveIPTV-tizen-app.zip` em `dist/` é o projeto antigo de 26/12 (não é gerado por `package:tizen`).
+
+## BLOCO 37 — Layout exclusivo: revisão tela por tela no emulador webOS 6.0.0 (01/01/2027)
+
+Varredura de layout (não de função) no LG webOS TV Emulator 6.0.0 (1920×1080, Chromium 79) por CDP na porta 9998 + capturas: Ativação, Home (hero, TV ao vivo, Filmes em destaque), Filmes, Séries, TV ao Vivo, Guia de programação, Busca (teclado virtual e resultados), Configurações (5 grupos + modais de Idioma, Qualidade, Categorias bloqueadas, Listas, Remover, Adicionar lista, Definir PIN, Privacidade, Sair do app), Detalhe de filme e de série, Player e tema escuro.
+
+**Defeitos de layout corrigidos:**
+
+1. **Tecla Apagar do teclado virtual e do PIN virava quadradinho vazio** (`VirtualKeyboard.tsx`, `PinPad.tsx`): o glifo `⌫` (U+232B) não existe na fonte do webOS 6.0 e aparecia como `□`. Trocado pelo rótulo de texto `Apagar` (mesma largura de `Limpar`, sem corte; `aria-label="Apagar"` mantido).
+2. **Anel de foco invisível no item de navegação focado** (`global.css`): `.nav__item:focus { outline-color: var(--text-inverse) }` vinha antes de `.focusable:focus { outline: 4px solid var(--brand-focus) }` (mesma especificidade), então o item focado mostrava anel `#4c8dff` sobre o fundo azul `#2f6fe0`. A regra do item de navegação agora vem depois do foco universal: anel branco 4 px sobre o azul.
+3. **`gap` inline em contêiner flex não funciona no Chromium 79** (`Settings.tsx` privacidade/termos/sobre, `PinPad.tsx`, `Detail.tsx` "Mais informações"): os `style={{ gap: ... }}` eram ignorados no webOS 6 (e só valiam em WebViews novas), deixando o espaçamento diferente entre plataformas. Removidos; o espaçamento vem das margens de `.stack > * + *` e `.detail__meta > *`, iguais em todas as telas.
+4. **Título duplicado no modal "Adicionar lista"** (`SourceForm.tsx`): o modal já tem o `h2` "Adicionar lista" e o formulário repetia "Como você recebe sua lista?" / "Entrar com login e senha" no mesmo tamanho, sem usar a prop `compact`. Com `compact`, o formulário não desenha o título próprio (o onboarding continua com o título).
+5. **Botão "Ver demonstração" esticado na Ativação** (`Activation.tsx`): no `.stack` de coluna o botão fantasma ocupava a largura toda do painel (698 px) ao lado do primário natural (302 px). O grupo agora alinha à esquerda com `align-items: flex-start`.
+
+**Conferido sem defeito:** topbar (90 px, 96 px de margem, abas e pills), hero, fileiras com rolagem horizontal, sidebar de 280 px em Filmes/Séries/TV ao Vivo, grade 4 colunas (280×544), chip de temporada e episódios no detalhe da série, modal do guia, teclado de 7 linhas + linha de ações, modais de 920 px (58 rem nos largos), PIN, Configurações centralizada (1200 px), tema escuro e banner de sem internet no rodapé. Sem rolagem horizontal na página e nenhum texto abaixo de 18 px.
+
+**Pacote:** `dist/br.com.leveiptv.app_1.0.0_all.ipk` refeito (587.044 bytes), reinstalado e reaberto no emulador; telas corrigidas conferidas de novo (teclado, PIN, foco do menu, modal de lista, privacidade).
+
+## BLOCO 38 — Reprodução exclusiva: webOS 6.0.0, mídia local e 6 defeitos corrigidos (01/01/2027)
+
+Varredura de reprodução (não de layout) no emulador LG webOS 6.0.0. O emulador não tem internet: montei um servidor local no PC (`10.0.2.2:8910`, CORS + Range) com HLS VOD simples, HLS com 2 níveis (360p/720p), 2 faixas de áudio (Português/Inglês) e legenda WebVTT em Português, MP4 de 60 s, 3 episódios de 12 s, canal `.ts` (não suportado no player web), canal 404 e a lista M3U `teste.m3u`. A lista foi adicionada pelo fluxo real (Configurações → Adicionar lista → Link M3U → Concluir).
+
+**Defeitos corrigidos (código compartilhado):**
+
+1. **URL `.ts` (e conteúdo misto) ficava presa no spinner para sempre no player web** (`apps/web/src/screens/Player.tsx`): `Html5Player.attach` avisa `onError` na hora, mas o `boot()` logo depois chamava `setError(null)/setNotice(null)`, apagando o aviso "Reconectando…" e, na 4ª tentativa, o próprio erro de MPEG-TS. O contador chegava a 3 e o player não mostrava nem o aviso nem o erro. Agora o boot só limpa aviso/erro se o attach não reportou falha (contador `errorEpoch`). No emulador, o canal `.ts` mostra "Reconectando…" com spinner e depois a tela de erro com a mensagem de MPEG-TS e foco em "Tentar novamente".
+2. **Filme concluído aparecia como "Continuar" e "Você parou em 1:00 de 1:00"** (`apps/web/src/screens/Detail.tsx`): o rótulo e a linha de progresso olhavam só `entry.position > 0`, sem `isFinished`. Agora usam `resumePosition(entry)` / `isFinished`: filme acima de 95% volta a mostrar "▶ Assistir" sem a linha, e o player começa do início.
+3. **Aviso "A seguir" sem foco no controle remoto** (`Player.tsx`): o bloco dos 10 s (com `autofocus` em "Assistir agora") nascia com o overlay escondido e o foco no `body`; o OK não fazia nada e a seta focava o "▶ Assistir" escondido do overlay, reiniciando o episódio. Agora um efeito foca "Assistir agora" quando o contagem aparece e, ao cancelar, devolve o foco ao botão principal do overlay.
+4. **Volume salvo não era aplicado no começo da reprodução HTML5** (`apps/web/src/player/html5.ts`): o Player chama `setVolume(prefs.volume)` antes do `attach`, quando o `<video>` ainda não existe; o volume 0,8 salvo era ignorado (vídeo abria em 1,0). A classe guarda o volume e aplica no `<video>` criado. Validado: volume 0,8 no primeiro segundo de filme e episódio.
+5. **Apertos seguidos de ⏩/⏪ não acumulavam** (`Player.tsx`): `seekBy` lia `snapshotRef` (atualizado só a cada 600 ms); dois OKs em menos de 600 ms miravam o mesmo ponto. Agora a posição alvo é calculada e aplicada na hora (com limite em duração − 0,5 s). Validado: dois ⏩ com 120 ms de intervalo em 17,8 s saltam para 23,5 s (fim do VOD de 24 s).
+6. **Qualidade padrão "Baixa" não valia no primeiro fragmento** (`Player.tsx`): `setQualityPreference` era chamado só depois do `attach`, então o ABR escolhia 720p antes do cap de 480p. A preferência é aplicada antes do `attach`. Validado com "Baixa": filme HLS abriu em 640×360 e só pediu segmentos `v360`.
+
+**Conferido sem defeito:** HLS simples ao vivo (Canal Simples: 640×360, barra de tempo e ⏪/⏩/Qualidade escondidas, selo "● AO VIVO", pausa/retomar, Vol−/Vol+, overlay some após 4 s e volta com qualquer tecla do controle); zapping por número (tecla **2** troca para o Canal Avançado em 1,4 s) e por CH+/CH−; menu Áudio lista "Português/Inglês" e a troca para Inglês passou a baixar `a_en`; menu Legendas com "Desligadas/Português" e legenda PT ativa por padrão (WebVTT com cues); menu Qualidade "Automática/360p/720p" e a troca mudou o vídeo para 640×360 e de volta a 1280×720; canal 404 → 4 requisições, "Reconectando…", depois erro "O canal não respondeu…" com diagnóstico (`plat=webos webapis=0 avplay=0 model=none emu=0 mse=1`) e foco em "Tentar novamente", retry repete o ciclo e "Voltar" retorna à lista; MP4 de 60 s com barra 0:00/1:00, pausa, +10/−10, clamp no fim (59,5 s / 23,5 s), fim volta ao detalhe; salvamento de progresso no intervalo de 5 s e ao sair; "Continuar" no detalhe e "Continuar assistindo" na Home retomam de posição − 2 s (filme em 0:34 → abriu em 0:33/0:34); série: 4 episódios emendados, contagem "A seguir" de 10 s, "Assistir agora" (clique e OK), "Cancelar" (fecha o aviso e mantém o episódio no fim), expiração automática, último episódio volta ao detalhe, e "Reproduzir próximo episódio" desligado faz o episódio voltar ao detalhe; teclas de mídia do controle (Play/Pause, Avançar, Retroceder, Parar) via eventos de teclado; título/subtítulo do player (canal, filme e "Série · T1 E1").
+**Pendências documentadas:** webOS usa HTML5/hls.js (o pacote `webOSTV.js` 1.2.13 não expõe AVPlay — R1/R21), então MPEG-TS progressivo não toca nessa TV (aviso claro agora); catchup/Replay depende de perfil Xtream com EPG e não é testável na lista local; falha de rede no meio de um MP4 e DRM não foram simulados; canal ao vivo real (fluxo contínuo) não foi testado, apenas HLS VOD marcado como ao vivo.
+
+**Checks:** `tsc` da web 0 erros; 219 testes de `apps/web` OK; Prettier OK em `Player.tsx`, `Detail.tsx`, `html5.ts`. `dist/br.com.leveiptv.app_1.0.0_all.ipk` refeito (587.842 bytes), reinstalado e reaberto no emulador, com os 6 defeitos revalidados.
+
+## BLOCO 39 — Reprodução exclusiva: Fire TV (casco Android TV/Media3), 4 defeitos corrigidos (01/01/2027)
+
+Reprodução no emulador Android TV (1920×1080, density 320) com o APK **debug** do Fire TV (`br.com.leveiptv.firetv`, build web atual em `assets/www`, WebView Chrome 101, player nativo Media3/ExoPlayer 1.4.1 atrás da WebView transparente). O WebView só é depurável em build debug; sem keystore de release no projeto. Montagem do CDP: `adb forward tcp:9223 localabstract:webview_devtools_remote_<pid>`. Teclas reais do controle via `adb shell input keyevent` (D-pad, OK, Voltar, mídia, canal, dígitos).
+
+**Defeitos corrigidos:**
+
+1. **Zapping perdia a legenda automática e lia o estado do canal anterior** (`apps/androidtv/.../MainActivity.java`, `NativeBridge.open`): `open()` só agendava `openNative` na thread da UI; até ele rodar, `state()` e `capabilities()` devolviam posição/faixas do stream anterior. O app aplicava a preferência de legenda nas faixas erradas (o `selectTrack` chegava antes de as faixas novas existirem) e o contador de reconexão podia ser zerado pela posição antiga. Agora `open()` zera (live/paused/buffering/posição/duração/capabilities) na hora da chamada. Validado: Canal Simples (zapping com a tecla **2**) → Canal Avançado: legenda Português já selecionada e `sub_pt/*.vtt` baixados sem abrir o menu.
+2. **Canal fora do ar demorava ~25 s para mostrar erro** (`MainActivity.java`, `buildMediaSource`): o HLS do ExoPlayer repetia a carga internamente (6 tentativas, ~4,5 s cada) e cada reconexão do app (1,2/2,4/3,6 s) reiniciava esse ciclo. Adicionada `DefaultLoadErrorHandlingPolicy(0)` (sem retentativa interna, `C.TIME_UNSET`) no `HlsMediaSource.Factory` e no `DefaultMediaSourceFactory`; o app web fica responsável pelo aviso "Reconectando…" e pelo erro. Validado: Canal Offline → 4 requisições (1,2/2,4/3,6 s), erro "O canal não respondeu…" em ~8 s com foco em "Tentar novamente"; "Tentar novamente" repete o ciclo.
+3. **Contagem de "A seguir" sobrevivia ao segundo plano** (`apps/web/src/screens/Player.tsx`, `onBackground`): ao ir para a Home durante os 10 s, o contador ficava congelado e, ao voltar, o episódio seguinte começava sozinho. Agora `leveiptv:background` também cancela a contagem (e pausa a mídia), e `leveiptv:foreground` reexibe os controles.
+4. **Fire TV/TCL não ofereciam escolha de qualidade** (`MainActivity.java`): `qualities` era sempre vazio e `selectQuality` era um no-op (só "Automática"). Agora `buildCapabilitiesJson` lista as resoluções do grupo de vídeo quando o HLS tem mais de uma (label `360p`/`720p`), `selectQuality(id)` fixa a resolução via `TrackSelectionOverride` e `id < 0` limpa o override (`clearOverridesOfType(VIDEO)`) voltando ao ABR. Validado no Filme HLS: menu "Automática/360p/720p"; ao escolher 360p só houve pedido a `v360` (capabilities `360p selected=true`, `720p=false`); ao voltar em "Automática" o ABR retomou `v720`.
+
+**Conferido sem defeito:** Canal Simples (HLS ao vivo) toca no ExoPlayer com selo "● AO VIVO", sem barra/⏪⏩/Qualidade, overlay oculto após 4 s e exibido pela seta; pausa/retomar pelo OK (foco em "⏸ Pausar" → "▶ Assistir") e pelas teclas de mídia (Play/Pause); CH+ (166) e dígito **2** trocam de canal; Canal TS (MPEG-TS progressivo) **toca** no player nativo; Canal Avançado: áudio "Português/Inglês" troca de verdade (`selected` muda) e legenda "Desligadas/Português" ativa/desativa (`sub_pt` só é baixado quando ligada); Canal Offline com erro após 4 tentativas e foco em "Tentar novamente"; Filme Teste (MP4 60 s): barra 0:00/1:00, pausa, +10/−10 (25,4 → 45,4 → 35,4 s), fim volta ao detalhe com "▶ Assistir" (sem "Continuar"), saída no meio salva "Você parou em 0:10 de 1:00"/"▶ Continuar" e retoma em posição − 2 s (10,05 → 8,66 s); Home mostra "Continuar assistindo" com o filme; Filme HLS: duração 24 s, áudio PT/EN, legenda PT automática, Qualidade "Automática/360p/720p"; série: E01 → "A seguir: Serie Teste S01E02" com foco em "Assistir agora", expiração automática abre E02 (`ep2.mp4`), E04 (último) volta ao detalhe sem contagem; segundo plano: Home pausa a mídia nativa e, ao voltar, os controles aparecem com o player pausado.
+**Observação do emulador:** o Android TV emulado decodifica H.264 em software (~0,3–0,4× em 720p, arranque de 4–6 s no MP4 e ~10 s no HLS VOD); a posição avança devagar e parece "travada" em 0 nos primeiros segundos, mas o estado nativo reporta buffering e depois toca normalmente — em aparelho com decoder de hardware isso não ocorre.
+**Pendências:** teclas CH− não exercitadas separadamente (mesmo caminho do CH+); sequência exata "contagem visível + Home + voltar" não cronometrada no emulador lento (correção 3 aplicada e o caso "Home durante o episódio" validado); volume só conferido pela preferência salva (0,8) aplicada via `setVolume` da ponte, sem medição de áudio; HLS ao vivo real (fluxo contínuo) não testado; sem keystore de release, só APK debug.
+
+**Checks:** `tsc` da web 0; 219 testes de `apps/web` OK; Prettier OK em `Player.tsx`; `gradle assembleDebug` do Fire TV OK (APK debug 6.803.264 bytes), reinstalado e reaberto no emulador, com os 4 defeitos revalidados. `apps/web/dist` refeito e copiado para `apps/firetv/app/src/main/assets/www`.
+
+## BLOCO 40 — Reprodução exclusiva: TCL (Google TV/Android TV, mesmo casco) (01/01/2027)
+
+Mesmo casco Java/Media3 do Fire TV (fonts `apps/androidtv/app/src/main/java`, corrigidos no BLOCO 39), empacotado como `br.com.leveiptv.tcl`. O emulador Android TV já tinha um build release antigo do TCL (não depurável e assinado com outra chave): foi desinstalado e instalado o **APK debug** novo (`apps/tcl/app/build/outputs/apk/debug/app-debug.apk`, 6.975.260 bytes, `assets/www` com o build web atual). Lista de teste adicionada pelo fluxo real (Ativação → Ver demonstração → Configurações → Adicionar lista → Link M3U → teclado virtual → Concluir; o perfil vira "Minha lista" ativo). CDP em `tcp:9223` → `webview_devtools_remote_<pid>`.
+
+**Conferido (reprodução nativa Media3, sem defeitos novos):** Canal Avançado (HLS ao vivo) tocou (5,2 s, `live:true`, sem buffering) com selo "● AO VIVO", áudio "Português/Inglês" (Português selecionado) e legenda "Português" **já selecionada automaticamente** (o reset de `open()` do BLOCO 39 age aqui também), `sub_pt` baixado; capacidades trazem `360p/720p`; CH+ (166) trocou de canal; Canal Offline → 4 requisições (1,2/2,4/3,6 s), erro "O canal não respondeu…" em ~10,5 s (inclui latência do emulador) com foco em "Tentar novamente"; Filme HLS: menu "Automática/360p/720p", escolha de 360p passou a pedir só `v360`; Filme Teste (MP4): tocou com barra 0:03/1:00, Voltar salvou "Você parou em 0:04 de 1:00"/"▶ Continuar" no detalhe.
+**Observação:** no primeiro uso após instalar, `state()` da ponte pode ficar alguns segundos nos valores iniciais enquanto a thread da UI carrega o player (o vídeo abre em seguida).
+**Pendências:** mesma lista do Fire TV (HLS ao vivo contínuo real, volume medido, CH− isolado, keystore de release); não repeti no TCL os menus de áudio/legenda/qualidade da série por serem o mesmo código já validado no Fire TV — a legenda automática, a qualidade e o erro/salvamento foram exercitados aqui.
+
+**Checks:** `gradle assembleDebug` do TCL OK; APK instalado, lista adicionada pelo fluxo real e os itens acima conferidos no emulador.
+
+## BLOCO 41 — Reprodução exclusiva: VIDAA (build web + manifest, player HTML5/hls.js) (01/01/2027)
+
+Pacote `npm run package:vidaa` → `dist/LeveIPTV-vidaa.zip` (579.467 bytes: `index.html`, `manifest.json`, `icons/`, `assets/` com hls.js e polyfills legacy). Sem TV Hisense/VIDAA neste ambiente: o build foi servido em HTTP (estático em `127.0.0.1:8920`) e aberto num **Chrome 120 headless** com UA `Hisense VIDAA TV` e janela 1920×1080, que ativa `platform = 'vidaa'` e o mesmo caminho de player da TV (`Html5Player` + hls.js; sem ponte nativa e sem AVPlay). Lista adicionada pelo fluxo real (Ativação → Ver demonstração → Configurações → Adicionar lista → Link M3U → teclado virtual), apontando para `http://127.0.0.1:8910/teste-local.m3u`.
+
+**Defeito corrigido (código compartilhado HTML5/hls.js):**
+
+1. **Legenda preferida ("Legendas ativadas", padrão) não aparecia no HLS** (`apps/web/src/player/html5.ts`): o Player aplica a preferência na primeira sondagem em que `capabilities.subtitles` vem preenchido, mas o hls.js monta/remonta as faixas de legenda depois do manifesto e ao trocar de nível — a seleção (`hls.subtitleTrack = 0`) se perdia e a faixa "Português" ficava com `mode = disabled` (cues 0), embora o menu listasse "Português" e a escolha manual funcionasse (`showing`, 14 cues). Reproduzido em isolado com o bundle do app (setar `subtitleTrack` antes de `subtitleTracks.length > 0` é ignorado pelo hls.js). Agora `Html5Player` guarda a legenda escolhida e a reaplica em `SUBTITLE_TRACKS_UPDATED` e `LEVEL_SWITCHED` (`applySubtitle`/`syncSubtitle`). No Chrome/VIDAA: Filme HLS abriu com `Português:pt:showing:cues=14` sem abrir o menu.
+
+**Conferido sem defeito novo (Chrome/VIDAA):** Canal Simples (HLS ao vivo via hls.js/MSE) tocou com `blob:` 640×360, volume 0,8, selo ao vivo, sem barra/⪩⪪/Qualidade, overlay oculto após 4 s; tecla **2** trocou para Canal Avançado; menu Áudio listou "Português/Inglês" e a troca para Inglês passou a baixar `hls/a_en` (o item some/pede "faixa única" se o menu for aberto antes de o hls.js carregar as faixas; com 4 s de reprodução lista normalmente); menu Legendas "Desligadas/Português" (e legenda PT ligada por padrão); Canal TS → "Reconectando…" com spinner e depois erro "Este canal usa MPEG-TS… Use um canal HLS (.m3u8) ou o app na Android TV." com diagnóstico `plat=vidaa webapis=0 avplay=0 model=none emu=0 mse=1` e foco em "Tentar novamente"; Canal Offline → 4 requisições, erro "O canal não respondeu…" com o mesmo diagnóstico; Filme HLS: 24 s, 1280×720, menu Qualidade "Automática/360p/720p", 360p passou a pedir só `v360`; Filme Teste (MP4 60 s): barra 0:00/1:00, ╨10 s (dois ╨ → 35,6 s), pausa (botão vira "▶ Assistir"), fim → detalhe com "▶ Assistir" sem "Continuar"; saída no meio → "Você parou em 0:06 de 1:00." + "▶ Continuar" (Home só lista "Continuar assistindo" acima de 10 s, regra já existente); série: E01 → "A seguir: Serie Teste S01E02" com foco em "Assistir agora", Enter abriu E02 (`ep2.mp4`), E04 (último) não mostrou contagem e voltou ao detalhe.
+**Pendências:** sem TV/aparelho VIDAA real (teste em Chromium de desktop como proxy do motor web); não testado em Hisense (montar APK/zip no processo de parceiro VIDAA, chaves/UA reais da TV, desempenho e decoder do aparelho); HLS ao vivo contínuo real; volume medido; no Chrome desktop o HLS demorou ~8–14 s para o primeiro quadro (mais lento que o esperado; não reproduzido em TV).
+
+**Checks:** `tsc` da web 0; Prettier OK em `html5.ts`; `npm run package:vidaa` OK (build web + zip); ZIP confere manifest, ícones, splash e assets; itens acima executados no Chrome/VIDAA.
+
+## BLOCO 42 — Roku: lacunas do player corrigidas (código; sem aparelho Roku) (01/01/2027)
+
+Continuação do BLOCO 42: as lacunas achadas na revisão foram corrigidas em `apps/roku/components/MainScene.brs` e `MainScene.xml`. **Não houve execução em TV/aparelho Roku** (não há aparelho nem emulador aqui); a validação foi sintaxe com `bsc` 0.73.10 (config em `Temp/roku-tools/bsconfig.json`; **0 erros/avisos**, filtrando só o falso positivo BS1140 de funções nativas como `Replace`) e lógica com `brs` 0.45.0 (`resumePosition`: 30/60→28 s, 60/60→0, 95%→0, 6/12→0, entrada inválida→0).
+
+**Corrigido:**
+1. Legendas/áudio/qualidade no player: `doPlay` aplica a pref "Legendas ativadas" (`globalCaptionMode = On/Off`); `onSubtitleTracksChanged` seleciona a legenda preferida (Português, senão a primeira faixa) via `subtitleTrack = TrackName` e mantém escolha manual (`m.subChosen` = `auto`/`off`/TrackName); `onAudioTracksChanged` atualiza o menu. Tecla ↑/↓/Info abre o menu (nó `playerOverlay` com `LabelList`): "Áudio: …" (cicla `availableAudioTracks`/`audioTrack`), "Legendas: …" (Desligadas + faixas), "Qualidade do vídeo: …" (cicla a pref e aplica `MaxVideoDecodeResolution` [854×480]/[1280×720]/[1920×1080]; vale ao reabrir) e "Voltar ao vídeo". O Roku escolhe o áudio pelo idioma do aparelho até o usuário trocar; "Qualidade" no Roku é limite de decodificação (o HLS usa ABR do sistema), não troca de variante.
+2. Erro/reconexão: observador de `state = "error"` mostra "Reconectando… Tentativa N de 3." (2 s de intervalo), refaz `content`+`play` na posição atual (canais ao vivo sem seek) e, após 3 tentativas, troca para `screen = "playerError"` com overlay "Não foi possível reproduzir" + código + lista "Tentar novamente"/"Voltar" (Voltar também sai pelo controle). `state = playing/buffering` esconde o overlay de reconexão.
+3. Fim do vídeo: `handleFinished` salva a posição final (= duração) e, com "Reproduzir próximo episódio" ligado e próximo episódio existente, mostra "A seguir" com contagem de 10 s (`Timer` 1 s): OK → assiste agora, Voltar → cancela e volta ao detalhe; sem próximo/sem pref → fecha (como antes). `nextEpisodeInfo` inalterado.
+4. Retomada/detalhe/Home: novo `resumePosition(entry)`: ignora ≤10 s e fim (≥95% ou ≤5 s do fim), volta 2 s; `requestPlayMovie`/`requestPlayEpisode` usam esse valor (0 = começar do início); detalhe do filme mostra "▶ Assistir" quando concluído (antes "▶ Continuar de 1:00" e reabria no fim) ou "▶ Continuar de M:SS"; `continueList` da Home usa `resumePosition > 0`. Histórico inicial de VOD não é mais gravado em `doPlay` (só canais ao vivo, para "Últimas assistidas"); gravação a cada 5 s e ao sair agora leva `duration` do player.
+5. Teclas do player: replay/instant_replay = −10 s (só VOD); play/select e pause como antes; fast forward/rewind nativos do nó `Video` continuam.
+6. `hideAll` esconde o overlay; `closePlayer`/`doPlay` resetam estado do player (timers, menu, next, contagem, escolhas); `playerOverlay` fica depois do `Video` no XML para desenhar por cima e `overlayDim` escurece o fundo em menus/erro/contagem.
+
+**Pendências:** testar no Roku real (ou `bsc`/`brs` de novo num ambiente com Node/rede e depois aparelho): troca real de áudio/legenda, `MaxVideoDecodeResolution` em HLS, comportamento de `control/stop` no estado error, teclas `up/down/info` no controle, contagem e erro. `README` do Roku atualizado com o player novo; `npm run package:roku` refeito → `dist/LeveIPTV-roku.zip` (45.8 KB; MainScene.brs 61.995 bytes).
+
+**Checks:** `bsc` 0 erros/avisos; `brs` no `resumePosition` OK; `npm run package:roku` OK. Sem execução em aparelho.
+
+## BLOCO 43 — APKs de release assinados: Fire TV e TCL (01/01/2027)
+
+Antes só existiam APKs **debug** (sem keystore no projeto). Usado o keystore de release já existente da máquina (`C:/Users/Usuario/android-build-tools/keystore/leveiptv-release.jks`, alias `leveiptv`) copiando `apps/androidtv/keystore.properties` para `apps/firetv/keystore.properties` e `apps/tcl/keystore.properties` (os dois no `.gitignore`; nada de senha/keystore no repositório). `apps/web/dist` conferido idêntico a `apps/firetv`/`apps/tcl` `assets/www` (sem diferenças).
+
+- `gradle --offline assembleRelease` em `apps/firetv` e `apps/tcl` (JAVA_HOME/ANDROID_HOME locais): BUILD SUCCESSFUL.
+- `apps/firetv/app/build/outputs/apk/release/app-release.apk` 5.617.588 bytes → `dist/LeveIPTV-firetv.apk`; `apps/tcl/.../app-release.apk` 5.617.551 bytes → `dist/LeveIPTV-tcl.apk`. `apksigner verify` OK (exit 0) nos dois; certificado `CN=LeveIPTV` SHA-256 `220a561a2a…4bc98b` (o mesmo do Android TV release do BLOCO anterior). `versionName 1.0.0`; `pkgFlags=[]` (não depurável).
+- Smoke no emulador Android TV: desinstalados os debug (assinatura diferente), instalados os release e abertos com `am start`; Fire TV e TCL chegam à tela "Não foi possível verificar a ativação" (emulador sem internet; tela de Ativação com código ATV e foco em "Atualizar / Tentar novamente"). **Não foi possível testar reprodução no APK de release no emulador**: o app de release não liga a depuração do WebView (sem CDP para automatizar o teclado da lista) e, sem internet, a lista de demonstração (URLs públicas) não toca; a reprodução foi validada nos APKs debug (BLOCOS 39/40) com os mesmos `assets/www`. Indicado instalar `dist/LeveIPTV-firetv.apk`/`LeveIPTV-tcl.apk` com uma lista real para repetir o roteiro de mídia.
+
+## BLOCO 44 — Teste em TVs reais: nenhuma TV encontrada (01/01/2027)
+
+Pedido: testar em TVs reais. Ambiente: `adb devices -l` só mostra `emulator-5554` (AOSP TV on x86); `adb mdns services` vazio; varredura TCP de `192.168.1.1–254` nas portas 8060 (Roku ECP), 5555 (adb em rede), 7000/8009 (Cast) e 1900 (DLNA) não achou nenhum aparelho; não há TV Hisense/VIDAA, Roku, Fire TV ou TCL acessível. Não há como concluir os testes em TV real neste ambiente: ficam pendentes Fire TV, TCL, VIDAA/Hisense e Roku em aparelho físico (roteiro: instalar APK release / zip VIDAA / zip Roku em modo desenvolvedor, adicionar a lista real e repetir os itens de reprodução dos BLOCOS 38–42). Nada mais foi testado em TV real.
+
+**Checks:** `adb devices -l`, `adb mdns services` e varredura LAN executada; `apksigner verify` dos dois APKs (exit 0); screenshots do release no emulador (Fire TV e TCL) na tela de Ativação.
+
+## BLOCO 45 — Roku: ativação pelo painel de gerenciamento (código; sem aparelho Roku) (01/01/2027)
+
+A verificação de conectividade (BLOCOS 38–44) mostrou que o app Roku não falava com o painel: não havia ativação, Supabase nem código de aparelho no canal (abria direto no login manual/lista M3U). Implementado no Roku o mesmo fluxo do app web:
+
+- `apps/roku/source/config.brs`: `activationUrl()` e `activationAnonKey()` com a URL do projeto e a chave pública (a mesma de `apps/web/.env.local` e `apps/admin/config.js`; chave pública, já vai no pacote web).
+- `apps/roku/source/activation.brs` (novo): `rokuDeviceId()` (código `RKU-<ID do Roku>` via `roDeviceInfo.GetDeviceID()`; sem ID, `TV-XXXXXXXX` guardado no registro); `requestActivation(deviceId)` faz POST em `/rest/v1/rpc/ativar_dispositivo` com `apikey`, `Authorization: Bearer <anon>` e `{ p_mac }` (12 s de timeout); `parseActivationResult`/`parseActivationData`/`activationProfileFromRow` separam lista vazia (não ativado / TV ou servidor inativo) de erro (sem rede, HTTP 404/401/403/5xx, JSON inválido; cadastro Xtream ou M3U incompleto). Usuário é `Trim`, senha preservada como veio (sem `Trim`), servidor normalizado sem barra final.
+- `apps/roku/source/http.brs`: `postJson(url, headers, body, timeoutMs)` com `roUrlTransfer.AsyncPostFromString` e `SetRequestHeader`.
+- `apps/roku/components/ActivationTask.xml/.brs` (novos): consulta o painel numa Task fora da thread da UI, como a `CatalogTask`.
+- `apps/roku/components/MainScene.xml`: grupo `activationGroup` (título, aviso, rótulo/código do aparelho e lista de ações).
+- `apps/roku/components/MainScene.brs`: `init()` chama `startActivation()` (era: usa perfil salvo ou abre login); `onActivationResult` → ativo salva o perfil `ativado` e chama `startLoad`; bloqueado mostra "Dispositivo não ativado" com o código; erro mostra "Não foi possível verificar a ativação" com a mensagem; ambos com "Atualizar / Tentar novamente" e "Ver demonstração". Sem URL/chave o app cai no fluxo antigo (perfil salvo ou login). `hideAll` esconde o grupo novo.
+
+**Checks:** `bsc` 0.73.10 (config `Temp/roku-tools/bsconfig.json`, filtro BS1140) → 0 erros/avisos. Lógica com `brs` 0.45.0 (17 casos: lista vazia → bloqueado; Xtream com espaços/senha preservada/barra final; sem `tipo` tratado como Xtream; M3U com e sem EPG; M3U com link inválido; Xtream incompleto; objeto único; JSON inválido; corpo vazio; 404; 401; 403; 500; status 0; `hexOf`; `cleanDeviceCode`; `isHttpUrl`) → todos como esperado. `npm run package:roku` refeito → `dist/LeveIPTV-roku.zip` 53.193 bytes (inclui `source/activation.brs` e `components/ActivationTask.*`). **Não executado em aparelho/TV Roku** (não há aparelho nem emulador aqui): falta confirmar no Roku real a chamada `roUrlTransfer` com POST/headers, o `GetDeviceID()`, a tela de ativação e a entrada na Home com o cadastro do painel. `apps/roku/README.md` e `docs/ATIVACAO-SUPABASE.md` atualizados.
+
+## BLOCO 46 — Emulador Android: internet restaurada por proxy e ativação ao vivo verificada no APK release (01/01/2027)
+
+Problema do BLOCO 44: o emulador não resolvia nomes (DNS do QEMU `10.0.2.3:53` sem resposta; `ping` em hostname falhava) — a saída TCP funcionava (`toybox nc 1.1.1.1 443` → OPEN). `private_dns` (dns.google / one.one.one.one) e `setprop net.dns1` não surtiram efeito (sem root).
+
+**Solução:** proxy HTTP/HTTPS `CONNECT` na máquina host em `127.0.0.1:8899` (`Temp/leveiptv-connect/proxy.mjs`), alcançável pelo emulador em `10.0.2.2:8899`; `settings put global http_proxy 10.0.2.2:8899`. O WebView do app passou a sair pelo proxy (log: `CONNECT xwrledebxjidcncybqwh.supabase.co 443`).
+
+- **Ao vivo no emulador, APK release TCL (`br.com.leveiptv.tcl` instalado):** sem cadastro → chamou o painel e mostrou "Dispositivo não ativado" com o código real do pacote release `ATV-C7358F292C80774E` (captura `Temp/leveiptv-connect/tcl-live.png`).
+- **Caminho ativo:** criada linha temporária "Emulador Teste" no painel para `ATV-C7358F292C80774E` (copiando a conexão Xtream da TV "TVbox Teste" via API do admin), app reiniciado → abriu a Home ("Início/Filmes/Séries/Buscar/Configurações"; capturas `tcl-active.png`/`tcl-active2.png`) e o log do proxy mostrou as chamadas `player_api.php` ao provedor `whdhehshe.top` com as credenciais vindas do painel. O catálogo do provedor ainda estava carregando nas capturas (tentava portas alternativas; não afeta a ativação).
+- **Limpeza:** linha temporária excluída (HTTP 204; painel voltou à TV original "TVbox Teste" e 3 servidores/4 listas); `http_proxy` do emulador restaurado para `:0`; `private_dns` removido; proxy parado (PID 392).
+- **Caveat:** o emulador foi testado com o APK TCL; Fire TV usa o mesmo casco WebView e o mesmo `assets/www` (BLOCOS 43), mas o APK Fire TV não foi reinstalado no emulador. O proxy é uma configuração local do emulador (não vai para o app).
+
+**Checks:** capturas de tela do app no emulador (bloqueado e Home após ativação); log do proxy com `CONNECT` ao Supabase e chamadas ao provedor; leitura do painel antes/depois confirmando que só a TV original permanece.
+
+## BLOCO 47 — Tabela public.projetos no Supabase com o estado de conectividade dos apps (01/01/2027)
+
+Pedido: salvar no Supabase todos os projetos com o estado de conectividade com o painel.
+
+- `supabase/schema.sql`: nova seção "Projetos e estado de conectividade" com a tabela `public.projetos` (`chave` única, `nome`, `plataforma`, `pacote`, `conectado_painel`, `estado`, `observacao`, `atualizado_em` com gatilho), RLS só para `authenticated` (política `projetos_admin`), `revoke all ... from anon` e `grant` para `authenticated`.
+- `scripts/save-project-status.mjs` (novo): lê `.env.local`, faz login do administrador, grava os 9 projetos com `upsert` por `chave` (`on_conflict=chave`, `Prefer: resolution=merge-duplicates`) e relê para conferir. Rodar: `node scripts/save-project-status.mjs`.
+- Tabela criada no projeto real pelo SQL Editor do Supabase (SQL da seção nova colado na aba aberta no Chrome do usuário e executado; o dashboard mostrou em seguida o erro conhecido de tradução do Chrome, mas a consulta já tinha rodado).
+- **Gravado e conferido (HTTP 200, 9 linhas):** webos, firetv, tcl, vidaa, web e painel-admin → `conectado_painel=true`, `estado=verificado`; roku → `conectado_painel=false`, `estado=implementado_nao_testado` (falta aparelho Roku); android-tv e tizen → `conectado_painel=false`, `estado=fora_do_escopo`.
+- Chave `anon` continua bloqueada nas tabelas (incluindo `projetos`): GET com anon → HTTP 401 "permission denied".
+- Cópias atualizadas em `entrega/supabase/` (`schema.sql`, `save-project-status.mjs`) e `entrega/documentacao/`. `docs/ATIVACAO-SUPABASE.md` cita a tabela e o script.
+
+**Checks:** `node scripts/save-project-status.mjs` → "Gravados 9 projetos" + leitura de conferência HTTP 200; GET anon em `/rest/v1/projetos` → 401; SQL aplicado no projeto real (tabela existe na API).

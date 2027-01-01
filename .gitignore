@@ -2,6 +2,10 @@ node_modules/
 dist/
 build/
 apps/androidtv/app/src/main/assets/www/
+apps/firetv/app/src/main/assets/www/
+apps/tcl/app/src/main/assets/www/
+apps/*/local.properties
+local.properties
 *.ipk
 *.wgt
 *.aab
@@ -16,6 +20,7 @@ coverage/
 .vite/
 .devserver.log
 screenshots/*.png
+screenshots/visual/
 !apps/webos/icons/*.png
 !apps/tizen/icons/*.png
 !apps/androidtv/app/src/main/res/**/*.png

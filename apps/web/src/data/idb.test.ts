@@ -21,7 +21,7 @@ describe('cache IndexedDB', () => {
   it('descarta entradas expiradas', async () => {
     await writeCached('epg', 'perfil-1', { programmes: [] }, -1000);
     await expect(readCached('epg', 'perfil-1')).resolves.toBeNull();
-    await expect(idbGet('epg', 'v2:perfil-1')).resolves.toBeNull();
+    await expect(idbGet('epg', 'v3:perfil-1')).resolves.toBeNull();
   });
 
   it('limpa por idade', async () => {

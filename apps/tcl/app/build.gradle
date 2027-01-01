@@ -1,0 +1,88 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
+def releaseStoreFile = keystoreProperties['storeFile'] ?: System.getenv('LEVEIPTV_KEYSTORE')
+def releaseStorePassword = keystoreProperties['storePassword'] ?: System.getenv('LEVEIPTV_KEYSTORE_PASSWORD')
+def releaseKeyAlias = keystoreProperties['keyAlias'] ?: System.getenv('LEVEIPTV_KEY_ALIAS')
+def releaseKeyPassword = keystoreProperties['keyPassword'] ?: System.getenv('LEVEIPTV_KEY_PASSWORD')
+def releaseSigningReady = [releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword].every { it }
+
+android {
+    // Reaproveita o código Java (WebView + Media3) e os recursos do casco Android TV.
+    namespace 'br.com.leveiptv.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'br.com.leveiptv.tcl'
+        minSdk 21
+        // TVs TCL no Brasil rodam Google TV / Android TV (Android 9+ na prática).
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs = ['../../androidtv/app/src/main/java']
+            res.srcDirs = ['src/main/res', '../../androidtv/app/src/main/res']
+            assets.srcDirs = ['src/main/assets']
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (releaseSigningReady) {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (releaseSigningReady) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        noCompress 'html', 'js', 'css', 'json'
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'androidx.media3:media3-exoplayer:1.4.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
+    implementation 'androidx.media3:media3-ui:1.4.1'
+}
+
+tasks.configureEach { task ->
+    if (task.name in ['assembleRelease', 'bundleRelease', 'packageRelease']) {
+        task.doFirst {
+            if (!releaseSigningReady) {
+                throw new GradleException(
+                    'Release sem assinatura: crie apps/tcl/keystore.properties (storeFile, storePassword, keyAlias, keyPassword) ' +
+                    'ou defina LEVEIPTV_KEYSTORE, LEVEIPTV_KEYSTORE_PASSWORD, LEVEIPTV_KEY_ALIAS e LEVEIPTV_KEY_PASSWORD. ' +
+                    'Veja docs/PUBLISHING.md.'
+                )
+            }
+        }
+    }
+}

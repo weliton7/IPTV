@@ -1,0 +1,11 @@
+node_modules
+dist
+build
+apps/androidtv
+apps/tizen
+apps/webos
+docs
+coverage
+playwright-report
+test-results
+package-lock.json

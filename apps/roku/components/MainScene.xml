@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="MainScene" extends="Scene">
+  <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
+  <children>
+    <Rectangle id="background" width="1920" height="1080" color="0xF5F8FCFF" />
+    <Label id="brand" text="LeveIPTV" translation="[80, 36]" font="font:LargeBoldSystemFont" color="0x1E2A38FF" />
+    <Label id="status" text="" translation="[80, 110]" width="1760" font="font:MediumSystemFont" color="0x55677CFF" />
+    <LabelList id="nav" translation="[80, 200]" width="320" itemSize="[320, 70]" font="font:MediumSystemFont" color="0x1E2A38FF" focusColor="0x2F6FE0FF" visible="false" />
+    <Label id="contentTitle" text="" translation="[440, 190]" font="font:LargeBoldSystemFont" color="0x1E2A38FF" visible="false" />
+    <Label id="contentHint" text="" translation="[440, 254]" width="1360" height="120" wrap="true" maxLines="4" font="font:SmallSystemFont" color="0x55677CFF" visible="false" />
+    <TextEditBox id="searchBox" translation="[440, 380]" width="1000" visible="false" />
+    <LabelList id="list" translation="[440, 330]" width="1400" itemSize="[1400, 74]" visible="false" />
+    <Group id="activationGroup" translation="[120, 190]" visible="false">
+      <Label id="activationTitle" text="Ativando este aparelho…" font="font:LargeBoldSystemFont" color="0x1E2A38FF" />
+      <Label id="activationHint" text="" translation="[0, 70]" width="1600" maxLines="3" wrap="true" font="font:SmallSystemFont" color="0x55677CFF" />
+      <Label id="activationCodeLabel" text="CÓDIGO DESTE APARELHO" translation="[0, 220]" font="font:SmallSystemFont" color="0x55677CFF" visible="false" />
+      <Label id="activationCode" text="" translation="[0, 260]" font="font:LargeBoldSystemFont" color="0x2F6FE0FF" visible="false" />
+      <LabelList id="activationActions" translation="[0, 380]" width="900" itemSize="[900, 70]" visible="false" />
+    </Group>
+    <Group id="loginGroup" translation="[120, 190]" visible="false">
+      <Label id="loginTitle" text="Entre com a sua conta" font="font:LargeBoldSystemFont" color="0x1E2A38FF" />
+      <Label id="serverLabel" text="Servidor" translation="[0, 70]" font="font:SmallSystemFont" color="0x55677CFF" />
+      <TextEditBox id="serverBox" translation="[0, 110]" width="1000" />
+      <Label id="userLabel" text="Usuário" translation="[0, 190]" font="font:SmallSystemFont" color="0x55677CFF" />
+      <TextEditBox id="userBox" translation="[0, 230]" width="1000" />
+      <Label id="passLabel" text="Senha" translation="[0, 310]" font="font:SmallSystemFont" color="0x55677CFF" />
+      <TextEditBox id="passBox" translation="[0, 350]" width="1000" />
+      <Label id="urlLabel" text="Link da lista M3U" translation="[0, 430]" font="font:SmallSystemFont" color="0x55677CFF" />
+      <TextEditBox id="urlBox" translation="[0, 470]" width="1600" />
+      <LabelList id="loginActions" translation="[0, 560]" width="900" itemSize="[900, 70]" />
+      <Label id="loginError" text="" translation="[0, 810]" width="1600" wrap="true" maxLines="3" font="font:SmallSystemFont" color="0x2F6FE0FF" />
+    </Group>
+    <Group id="pinGroup" translation="[560, 420]" visible="false">
+      <Label id="pinTitle" text="Controle parental" font="font:LargeBoldSystemFont" color="0x1E2A38FF" />
+      <Label id="pinHint" text="Digite o PIN de 4 dígitos" translation="[0, 60]" width="800" wrap="true" font="font:SmallSystemFont" color="0x55677CFF" />
+      <TextEditBox id="pinBox" translation="[0, 130]" width="600" maxTextLength="8" />
+    </Group>
+    <Video id="player" width="1920" height="1080" visible="false" />
+    <Group id="playerInfo" translation="[80, 60]" visible="false">
+      <Label id="playerTitle" text="" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
+      <Label id="playerSub" text="" translation="[0, 60]" width="1400" font="font:MediumSystemFont" color="0xFFFFFFFF" />
+    </Group>
+    <Group id="playerOverlay" visible="false">
+      <Rectangle id="overlayDim" width="1920" height="1080" color="0x000000D2" />
+      <Label id="overlayTitle" text="" translation="[120, 260]" width="1680" wrap="true" maxLines="2" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
+      <Label id="overlayHint" text="" translation="[120, 360]" width="1680" wrap="true" maxLines="4" font="font:MediumSystemFont" color="0xD8E0EAFF" />
+      <LabelList id="overlayList" translation="[120, 520]" width="1200" itemSize="[1200, 70]" font="font:MediumSystemFont" color="0xFFFFFFFF" focusColor="0x2F6FE0FF" visible="false" />
+      <Label id="overlayNext" text="" translation="[120, 860]" width="1680" wrap="true" maxLines="2" font="font:MediumSystemFont" color="0xFFC24BFF" visible="false" />
+    </Group>
+    <Label id="toast" text="" translation="[80, 980]" width="1760" font="font:MediumSystemFont" color="0xFFC24BFF" visible="false" />
+  </children>
+</component>

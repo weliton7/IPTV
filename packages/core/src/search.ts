@@ -202,13 +202,16 @@ export function searchCatalog(catalog: Catalog | null, query: string, limit = 60
   for (let bucket = BUCKET_MAX; bucket >= 1; bucket -= 1) {
     const count = counts[bucket];
     if (!count) continue;
-    if (acc + count >= limit) {
+    acc += count;
+    if (acc >= limit) {
       cutoff = bucket;
       break;
     }
-    acc += count;
   }
-  if (cutoff < 0) return [];
+  // Menos resultados que o limite (ex.: 1 filme para "rio"): não há bucket de
+  // corte; entram todos os que pontuaram. Antes devolvia lista vazia.
+  if (acc === 0) return [];
+  if (cutoff < 0) cutoff = 1;
 
   const higher: Pick[] = [];
   // Empates no corte: guarda só os `limit` menores nomes, em ordem. Antes,
@@ -219,7 +222,11 @@ export function searchCatalog(catalog: Catalog | null, query: string, limit = 60
   const consider = (bucket: number, kind: number, localPos: number): void => {
     if (bucket < cutoff) return;
     const key =
-      kind === 0 ? index.channels[localPos].name : kind === 1 ? index.movies[localPos].name : index.series[localPos].name;
+      kind === 0
+        ? index.channels[localPos].name
+        : kind === 1
+          ? index.movies[localPos].name
+          : index.series[localPos].name;
     if (bucket > cutoff) {
       higher.push({ bucket, key, kind, pos: localPos });
       return;

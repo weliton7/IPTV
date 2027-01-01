@@ -32,6 +32,8 @@ import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.BehindLiveWindowException;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -69,6 +71,18 @@ public class MainActivity extends Activity {
     /** Reinícios automáticos por atraso no ao vivo antes de avisar o app web. */
     private static final int MAX_LIVE_RESTARTS = 5;
     private static final long LIVE_RESTART_WINDOW_MS = 60_000;
+    /**
+     * Sem retentativas internas do ExoPlayer: o app web já reconecta (aviso
+     * "Reconectando…") e mostra o erro. Com as retentativas internas (6 no HLS,
+     * ~4,5 s cada) o canal fora do ar levava ~25 s para falhar.
+     */
+    private static final LoadErrorHandlingPolicy LOAD_ERROR_POLICY =
+            new DefaultLoadErrorHandlingPolicy(0) {
+                @Override
+                public long getRetryDelayMsFor(LoadErrorInfo loadErrorInfo) {
+                    return C.TIME_UNSET;
+                }
+            };
     private static final String PAUSE_MEDIA_JS =
             "window.dispatchEvent(new Event('leveiptv:background'));"
                     + "(function(){var v=document.querySelectorAll('video');"
@@ -287,9 +301,13 @@ public class MainActivity extends Activity {
                     .setAllowCrossProtocolRedirects(true)
                     .setConnectTimeoutMs(15_000)
                     .setReadTimeoutMs(15_000);
-            return new HlsMediaSource.Factory(http).createMediaSource(itemBuilder.build());
+            return new HlsMediaSource.Factory(http)
+                    .setLoadErrorHandlingPolicy(LOAD_ERROR_POLICY)
+                    .createMediaSource(itemBuilder.build());
         }
-        return new DefaultMediaSourceFactory(this).createMediaSource(itemBuilder.build());
+        return new DefaultMediaSourceFactory(this)
+                .setLoadErrorHandlingPolicy(LOAD_ERROR_POLICY)
+                .createMediaSource(itemBuilder.build());
     }
 
     private static boolean isBehindLiveWindow(PlaybackException error) {
@@ -434,8 +452,25 @@ public class MainActivity extends Activity {
             }
             caps.put("audio", audio);
             caps.put("subtitles", subtitles);
-            // Qualidade: o ExoPlayer adapta sozinho (HLS/ABR); lista vazia = Automática.
-            caps.put("qualities", new JSONArray());
+            // Qualidade: só oferece escolha quando o HLS tem mais de uma resolução
+            // (um vídeo por variante). Com uma só, a lista fica vazia = Automática.
+            JSONArray qualities = new JSONArray();
+            List<TrackRef> videoTracks = collectTracks(C.TRACK_TYPE_VIDEO);
+            if (videoTracks.size() > 1) {
+                for (int i = 0; i < videoTracks.size(); i++) {
+                    TrackRef ref = videoTracks.get(i);
+                    Format fmt = ref.group.getFormat(ref.index);
+                    JSONObject item = new JSONObject();
+                    item.put("id", i);
+                    item.put("selected", ref.owner.isTrackSelected(ref.index));
+                    String label = fmt.height > 0
+                            ? fmt.height + "p"
+                            : (fmt.width > 0 ? fmt.width + "p" : "Vídeo " + (i + 1));
+                    item.put("label", label);
+                    qualities.put(item);
+                }
+            }
+            caps.put("qualities", qualities);
         } catch (JSONException ignored) {
             // mantém o objeto com o que já foi preenchido
         }
@@ -448,6 +483,11 @@ public class MainActivity extends Activity {
         if (id < 0) {
             if (type == C.TRACK_TYPE_TEXT) builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
             if (type == C.TRACK_TYPE_AUDIO) builder.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false);
+            if (type == C.TRACK_TYPE_VIDEO) {
+                // Volta ao ABR automático: remove a escolha fixa de resolução.
+                builder.setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false);
+                builder.clearOverridesOfType(C.TRACK_TYPE_VIDEO);
+            }
             player.setTrackSelectionParameters(builder.build());
             return;
         }
@@ -484,6 +524,16 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void open(final String url, final boolean live, final double startAtSeconds) {
+            // Reseta já (thread da ponte) o que o app web lê logo depois: sem isto
+            // state()/capabilities() devolviam dados do stream anterior durante o
+            // zapping; a legenda automática era aplicada nas faixas erradas e se
+            // perdia no canal novo.
+            nativeLive = live;
+            nativePaused = false;
+            nativeBuffering = true;
+            nativePositionMs = 0;
+            nativeDurationMs = 0;
+            nativeCapabilitiesJson = "{\"audio\":[],\"subtitles\":[],\"qualities\":[]}";
             runOnUiThread(() -> openNative(url, live, startAtSeconds));
         }
 
@@ -548,7 +598,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void selectQuality(final int id) {
-            // O ExoPlayer escolhe a qualidade automaticamente; a lista vem vazia.
+            // id < 0 volta ao ABR automático; id >= 0 fixa a resolução escolhida.
+            runOnUiThread(() -> selectTrack(C.TRACK_TYPE_VIDEO, id));
         }
 
         @JavascriptInterface

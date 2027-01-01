@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:contrast
+      - run: npm run check:legibility
+      - run: npm run check:compat
+      - run: npm run check:store
+      - name: Instalar Chromium do Playwright
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Tamanho do bundle inicial
+        run: |
+          echo "JS inicial (gzip):"
+          ls -lh apps/web/dist/assets/*.js

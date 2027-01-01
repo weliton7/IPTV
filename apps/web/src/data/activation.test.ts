@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { checkActivation } from './activation';
-import { fallbackDeviceId, normalizeMac, readNativeDeviceId, readTvDuid, readTvMac, resolveDeviceId } from './deviceId';
+import {
+  fallbackDeviceId,
+  normalizeMac,
+  readNativeDeviceId,
+  readTizenWifiMac,
+  readTvDuid,
+  readTvMac,
+  resolveDeviceId
+} from './deviceId';
 
 const config = { url: 'https://projeto.supabase.co', anonKey: 'anon-key' };
 
@@ -14,6 +22,8 @@ describe('deviceId', () => {
   it('normaliza MAC em maiúsculas com dois-pontos e rejeita valores inválidos', () => {
     expect(normalizeMac('aa-bb-cc-dd-ee-ff')).toBe('AA:BB:CC:DD:EE:FF');
     expect(normalizeMac(' 50:b7:a3:c2:96:11 ')).toBe('50:B7:A3:C2:96:11');
+    expect(normalizeMac('f0704fa4d79a')).toBe('F0:70:4F:A4:D7:9A');
+    expect(normalizeMac('F0 70 4F A4 D7 9A')).toBe('F0:70:4F:A4:D7:9A');
     expect(normalizeMac('00:00:00:00:00:00')).toBeNull();
     expect(normalizeMac('TV-ABC12345')).toBeNull();
     expect(normalizeMac(undefined)).toBeNull();
@@ -28,6 +38,21 @@ describe('deviceId', () => {
     };
     expect(readTvMac(scope)).toBe('50:B7:A3:C2:96:11');
     expect(readTvDuid(scope)).toBe('P7CJJ2SSUB3DW');
+  });
+
+  it('usa o MAC do Wi-Fi do Tizen quando webapis.network falha', () => {
+    const scope = {
+      webapis: {
+        network: {
+          getMac: () => {
+            throw new Error('NotSupportedError');
+          }
+        }
+      },
+      tizen: { network: { wifi: { getMacAddress: () => 'f0-70-4f-a4-d7-9a' } } }
+    };
+    expect(readTizenWifiMac(scope)).toBe('F0:70:4F:A4:D7:9A');
+    expect(resolveDeviceId(scope, null)).toBe('F0:70:4F:A4:D7:9A');
   });
 
   it('usa o ID nativo do Android TV quando não há webapis', () => {

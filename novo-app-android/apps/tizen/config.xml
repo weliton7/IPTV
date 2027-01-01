@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets"
+        xmlns:tizen="http://tizen.org/ns/widgets"
+        id="http://leveiptv.app/leveiptv"
+        version="1.0.3"
+        viewmodes="maximized">
+  <tizen:application id="LeveIPTV00.LeveIPTV"
+                     package="LeveIPTV00"
+                     required_version="5.5"
+                     api-version="5.5"/>
+  <content src="index.html"/>
+  <feature name="http://tizen.org/feature/screen.size.all"/>
+  <icon src="icons/icon.png"/>
+  <name>LeveIPTV</name>
+  <description>TV ao vivo, filmes e séries com a sua lista.</description>
+  <author href="https://leveiptv.app" email="suporte@leveiptv.app">LeveIPTV</author>
+  <tizen:profile name="tv-samsung"/>
+  <tizen:setting screen-orientation="landscape"
+                 context-menu="disable"
+                 background-support="disable"
+                 encryption="disable"
+                 install-location="auto"
+                 hwkey-event="enable"
+                 pointing-device-support="disable"/>
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <tizen:privilege name="http://tizen.org/privilege/network.get"/>
+  <!-- webapis.network.getMac() (ativação por MAC) exige o privilégio da Samsung. -->
+  <tizen:privilege name="http://developer.samsung.com/privilege/network.public"/>
+  <!-- Necessário para webapis.avplay existir no Tizen (player nativo). -->
+  <tizen:privilege name="http://developer.samsung.com/privilege/avplay"/>
+  <!-- Usado para detectar o emulador TV (productinfo indisponível) e escolher o player HTML5. -->
+  <tizen:privilege name="http://developer.samsung.com/privilege/productinfo"/>
+  <!-- Permite login, catálogo e streams em servidores externos. -->
+  <access origin="*" subdomains="true"/>
+  <tizen:allow-navigation>*</tizen:allow-navigation>
+</widget>
