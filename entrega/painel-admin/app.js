@@ -10,6 +10,8 @@
     clientes: [],
     servidores: [],
     listas: [],
+    projetos: [],
+    projetosIndisponiveis: false,
     tab: 'clientes',
     dialogSubmit: null
   };
@@ -226,17 +228,25 @@
   /* ---------- Dados ---------- */
 
   async function loadAll() {
+    // A tabela de projetos é opcional: se ainda não existir, o resto do painel continua funcionando.
+    var projetosReq = api('/rest/v1/projetos?select=*&order=nome.asc').catch(function () {
+      return null;
+    });
     var results = await Promise.all([
       api('/rest/v1/clientes?select=*,servidores(nome,url_base),listas(nome,url,ativo)&order=criado_em.desc'),
       api('/rest/v1/servidores?select=*&order=nome.asc'),
-      api('/rest/v1/listas?select=*&order=nome.asc')
+      api('/rest/v1/listas?select=*&order=nome.asc'),
+      projetosReq
     ]);
     state.clientes = Array.isArray(results[0]) ? results[0] : [];
     state.servidores = Array.isArray(results[1]) ? results[1] : [];
     state.listas = Array.isArray(results[2]) ? results[2] : [];
+    state.projetosIndisponiveis = !Array.isArray(results[3]);
+    state.projetos = state.projetosIndisponiveis ? [] : results[3];
     renderClientes();
     renderServidores();
     renderListas();
+    renderProjetos();
   }
 
   /* ---------- Mensagens ---------- */
@@ -498,6 +508,53 @@
         })
       );
       tr.appendChild(actions);
+      body.appendChild(tr);
+    });
+  }
+
+  function estadoLabel(value) {
+    var labels = {
+      verificado: 'Verificado',
+      implementado_nao_testado: 'Implementado (sem teste em aparelho)',
+      fora_do_escopo: 'Fora do escopo',
+      pendente: 'Pendente'
+    };
+    return labels[value] || String(value || '—');
+  }
+
+  function dateLabel(value) {
+    if (!value) return '—';
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return String(value);
+    return date.toLocaleString('pt-BR');
+  }
+
+  function connectedBadge(connected) {
+    var span = document.createElement('span');
+    span.className = 'badge ' + (connected ? 'badge--on' : 'badge--off');
+    span.textContent = connected ? 'Conectado' : 'Não conectado';
+    return span;
+  }
+
+  function renderProjetos() {
+    var body = $('projetos-body');
+    body.textContent = '';
+    var empty = $('projetos-empty');
+    empty.hidden = state.projetos.length > 0;
+    empty.textContent = state.projetosIndisponiveis
+      ? 'Tabela de projetos não encontrada no banco. Rode o supabase/schema.sql no SQL Editor.'
+      : 'Nenhum projeto salvo. Rode scripts/save-project-status.mjs para gravar.';
+    state.projetos.forEach(function (projeto) {
+      var tr = document.createElement('tr');
+      tr.appendChild(td(projeto.nome || projeto.chave));
+      tr.appendChild(td(projeto.plataforma));
+      tr.appendChild(td(projeto.pacote, 'mono'));
+      var connCell = document.createElement('td');
+      connCell.appendChild(connectedBadge(projeto.conectado_painel === true));
+      tr.appendChild(connCell);
+      tr.appendChild(td(estadoLabel(projeto.estado)));
+      tr.appendChild(td(dateLabel(projeto.atualizado_em)));
+      tr.appendChild(td(projeto.observacao));
       body.appendChild(tr);
     });
   }
@@ -834,6 +891,7 @@
     $('tab-clientes').hidden = name !== 'clientes';
     $('tab-servidores').hidden = name !== 'servidores';
     $('tab-listas').hidden = name !== 'listas';
+    $('tab-projetos').hidden = name !== 'projetos';
   }
 
   function bindEvents() {
@@ -872,6 +930,7 @@
       state.clientes = [];
       state.servidores = [];
       state.listas = [];
+      state.projetos = [];
       showLogin();
     });
 
@@ -879,7 +938,13 @@
 
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
       tab.addEventListener('click', function () {
-        switchTab(tab.getAttribute('data-tab'));
+        var name = tab.getAttribute('data-tab');
+        switchTab(name);
+        if (name === 'projetos') {
+          void runAction(async function () {
+            await loadAll();
+          });
+        }
       });
     });
 
@@ -891,6 +956,12 @@
     });
     $('nova-lista').addEventListener('click', function () {
       openListaDialog(null);
+    });
+    $('atualizar-projetos').addEventListener('click', function () {
+      void runAction(async function () {
+        await loadAll();
+        showStatus('Projetos atualizados.', 'ok');
+      });
     });
 
     $('dialog-cancel').addEventListener('click', closeDialog);

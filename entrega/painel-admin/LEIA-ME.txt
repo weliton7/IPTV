@@ -7,8 +7,8 @@ Abrir:
 - config.js já traz a URL do projeto Supabase e a chave pública (anon).
   Entre com o e-mail e a senha do administrador cadastrados no Supabase Auth.
 
-Funcionalidades: abas TVs, Servidores e Listas M3U (cadastrar, editar, ativar/desativar,
-excluir e buscar). Só a conta autenticada do administrador consegue ler e gravar;
+Funcionalidades: abas TVs, Servidores, Listas M3U (cadastrar, editar, ativar/desativar,
+excluir e buscar) e aba Projetos (leitura da tabela public.projetos: aplicativo, pacote, conectado ao painel, estado, atualizado em, observação). Só a conta autenticada do administrador consegue ler e gravar;
 a chave pública sozinha não acessa as tabelas.
 
 Banco e função de ativação: veja a pasta ../supabase/schema.sql.

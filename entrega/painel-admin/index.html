@@ -50,6 +50,7 @@
           <button class="tab is-active" data-tab="clientes" type="button" role="tab" aria-selected="true">TVs</button>
           <button class="tab" data-tab="servidores" type="button" role="tab" aria-selected="false">Servidores</button>
           <button class="tab" data-tab="listas" type="button" role="tab" aria-selected="false">Listas M3U</button>
+          <button class="tab" data-tab="projetos" type="button" role="tab" aria-selected="false">Projetos</button>
         </nav>
 
         <p id="status" class="alert" role="status" hidden></p>
@@ -117,6 +118,30 @@
             </table>
           </div>
           <p id="listas-empty" class="muted" hidden>Nenhuma lista M3U cadastrada.</p>
+        </section>
+
+        <section id="tab-projetos" class="tab-panel" hidden>
+          <div class="toolbar">
+            <span class="muted">Aplicativos do LeveIPTV e o estado de conexão com o painel de gerenciamento.</span>
+            <button id="atualizar-projetos" class="btn btn--ghost" type="button">Atualizar</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Aplicativo</th>
+                  <th>Plataforma</th>
+                  <th>Pacote</th>
+                  <th>Conectado ao painel</th>
+                  <th>Estado</th>
+                  <th>Atualizado em</th>
+                  <th>Observação</th>
+                </tr>
+              </thead>
+              <tbody id="projetos-body"></tbody>
+            </table>
+          </div>
+          <p id="projetos-empty" class="muted" hidden>Nenhum projeto salvo.</p>
         </section>
       </section>
     </main>

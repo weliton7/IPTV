@@ -836,3 +836,13 @@ Pedido: salvar no Supabase todos os projetos com o estado de conectividade com o
 - Cópias atualizadas em `entrega/supabase/` (`schema.sql`, `save-project-status.mjs`) e `entrega/documentacao/`. `docs/ATIVACAO-SUPABASE.md` cita a tabela e o script.
 
 **Checks:** `node scripts/save-project-status.mjs` → "Gravados 9 projetos" + leitura de conferência HTTP 200; GET anon em `/rest/v1/projetos` → 401; SQL aplicado no projeto real (tabela existe na API).
+
+## BLOCO 48 — Painel: aba "Projetos" com o estado de conectividade (01/01/2027)
+
+Pedido: mostrar no painel os projetos e o estado de conectividade salvos na tabela `public.projetos`.
+
+- `apps/admin/index.html`: nova aba "Projetos" depois de "Listas M3U", com tabela (Aplicativo, Plataforma, Pacote, Conectado ao painel, Estado, Atualizado em, Observação) e botão "Atualizar".
+- `apps/admin/app.js`: `state.projetos`; `loadAll` busca `/rest/v1/projetos?select=*&order=nome.asc` em paralelo (se a tabela não existir, o painel continua funcionando e a aba mostra o aviso para rodar o `schema.sql`); `renderProjetos` com selo "Conectado"/"Não conectado", rótulos de estado (`verificado`, `implementado_nao_testado`, `fora_do_escopo`, `pendente`), data em pt-BR e observação; a aba atualiza ao abrir; "Atualizar" refaz a leitura.
+- `entrega/painel-admin/` atualizado; `entrega/painel-admin/LEIA-ME.txt` cita a aba.
+
+**Checks:** painel servido em `127.0.0.1` e aberto em Chromium sem janela com login do administrador real: abas `TVs, Servidores, Listas M3U, Projetos`; a aba Projetos mostrou as 9 linhas da tabela (6 "Conectado"/"Verificado", Roku "Não conectado"/"Implementado (sem teste em aparelho)", Android TV e Tizen "Não conectado"/"Fora do escopo"), data `01/01/2027, 17:31:55` e observações; aba TVs continuou com 1 linha; 0 erros de JavaScript.
